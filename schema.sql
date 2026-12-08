@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS dives (
   device       TEXT NOT NULL DEFAULT 'cosmiq',  -- which dive computer: 'cosmiq' (Bluetooth) or an imported one ('peregrine')
   extra        TEXT,                   -- imported dives: decoded values + depth samples as JSON (header_hex/profile_hex are empty)
   shared_from  TEXT NOT NULL DEFAULT '',  -- '' = recorded on this person's own computers; otherwise the email of the person who shared this dive (see migrations/0010_shared_dives.sql)
+  note         TEXT NOT NULL DEFAULT '',  -- a note about the dive (migration 0014); not copied when a log is shared
+  buddy        TEXT NOT NULL DEFAULT '',  -- who you dived with (migration 0014)
   created_at   TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (user_email, fingerprint)
 );

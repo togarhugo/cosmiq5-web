@@ -20,7 +20,7 @@ const server = http.createServer((req, res) => {
 const base = `http://localhost:${server.address().port}/`;
 
 // Dive computers are shown only when they have dives or were added: open one (click its tab, or add it first).
-const diveRows = (page) => page.locator("#diveList details.dive").evaluateAll((els) => els.map((e) => ({ num: e.querySelector(".dive-num").textContent.trim(), mode: e.querySelector(".dive-mode").textContent.trim().toLowerCase(), chips: [...e.querySelectorAll(".devchip")].map((c) => c.textContent.trim()), also: (e.querySelector(".badge.also") || { textContent: "" }).textContent.trim() })));
+const diveRows = (page) => page.locator("#diveList .dive").evaluateAll((els) => els.map((e) => ({ num: e.querySelector(".dive-num").textContent.trim(), mode: e.querySelector(".dive-mode").textContent.trim().toLowerCase(), chips: [...e.querySelectorAll(".devchip")].map((c) => c.textContent.trim()), also: (e.querySelector(".badge.also") || { textContent: "" }).textContent.trim() })));
 const openSource = async (page, name) => {
   await page.click("#navImport");                                              // the dive computers, their sync and import boxes live in the Import tab
   const tab = page.locator("#devTabs button", { hasText: name });
@@ -140,17 +140,17 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
       assert.match(await page.locator("#navLog").textContent(), /Dive log \(2\)/);
       assert.match(await page.locator("#lastSync").innerText(), /Last sync .*Dive sync done: 2 on device, 2 new/);
       await page.waitForFunction(() => getComputedStyle(document.getElementById("syncBanner")).display === "none", null, { timeout: 5000 });   // progress banner hidden when finished
-      assert.equal(await page.locator("details.dive").count(), 2);
+      assert.equal(await page.locator(".dive").count(), 2);
       // grouped by year: both dives are from 2025 -> one group, open by default (newest year)
       assert.equal(await page.locator("details.year").count(), 1);
       assert.match(await page.locator("details.year > summary").innerText(), /2025[\s\S]*\b2\b[\s\S]*dives[\s\S]*\d+\.\d m/i);
       assert.ok(await page.locator("details.year").evaluate((e) => e.open), "newest year starts open");
-      assert.match(await page.locator("details.dive").first().innerText(), /^2\n/, "number without #"); assert.match(await page.locator("details.dive").last().innerText(), /^1\n/);
-      assert.ok(!/#/.test(await page.locator("details.dive").first().locator("summary").innerText()), "no # in the dive row");
-      assert.match(await page.locator("#navLog").textContent(), /Dive log \(2\)/);      await page.locator("details.dive").last().locator("summary").click();
-      await page.waitForSelector("details.dive[open] svg polyline");
+      assert.match(await page.locator(".dive").first().innerText(), /^2\n/, "number without #"); assert.match(await page.locator(".dive").last().innerText(), /^1\n/);
+      assert.ok(!/#/.test(await page.locator(".dive").first().locator(".dive-open").innerText()), "no # in the dive row");
+      assert.match(await page.locator("#navLog").textContent(), /Dive log \(2\)/);      await page.locator(".dive").last().locator(".dive-open").click();
+      await page.waitForSelector("#diveView svg polyline");
       // technical details expose the raw header with undecoded bytes highlighted (to spot e.g. a location field)
-      const tech = page.locator("details.dive[open] details.tech"); await tech.locator("summary").click();
+      const tech = page.locator("#diveView details.tech"); await tech.locator("summary").click();
       assert.ok((await tech.locator("table.hdr tr").count()) >= 15, "header map rendered");
       assert.ok((await tech.locator("tr.unk").count()) >= 3, "undecoded byte ranges highlighted");
       assert.match(await tech.innerText(), /no location \(GPS\) field/);
@@ -203,7 +203,7 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
     await page.waitForFunction(() => /Dive sync done: 2 on device, 1 new, 1 already saved/.test(document.getElementById("diveProgress").textContent), null, { timeout: 15000 });
     const reqs = (await page.evaluate(() => window.__tx)).filter((t) => t.startsWith("#43"));
     assert.equal(reqs.length, 1, "only the missing dive's profile was requested");
-    assert.equal(uploaded.length, 2); assert.equal(await page.locator("details.dive").count(), 2);
+    assert.equal(uploaded.length, 2); assert.equal(await page.locator(".dive").count(), 2);
     console.log("PASS cancel + resume");
   } catch (e) { failed++; console.log("FAIL cancel + resume\n ", e.message.split("\n").slice(0, 6).join(" | "), "\n  ", (e.stack || "").split("\n").find((l) => l.includes("e2e.mjs"))); await page.screenshot({ path: "/tmp/fail-cancel.png", fullPage: true }); }
   await ctx.close();
@@ -217,16 +217,16 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
   try {
     await page.click("#connectBtn");
     await page.waitForFunction(() => /Dive sync done: 3 on device, 3 new/.test(document.getElementById("diveProgress").textContent), null, { timeout: 15000 });
-    assert.equal(await page.locator("details.dive").count(), 3);
+    assert.equal(await page.locator(".dive").count(), 3);
     assert.equal(await page.locator("#diveList > p").count(), 0, "no summary line above the list");
-    const row = (n) => page.locator("details.dive", { has: page.locator(".dive-num", { hasText: new RegExp("^" + n + "$") }) });
+    const row = (n) => page.locator(".dive", { has: page.locator(".dive-num", { hasText: new RegExp("^" + n + "$") }) });
     assert.match(await row(1).innerText(), /summary only/i, "dive #1: its profile was overwritten by dive #3");
     assert.equal(await row(3).locator(".badge").count(), 0, "dive #3 has its own profile (recovered from the wrapped slot)");
-    await row(3).locator("summary").click(); await page.waitForSelector("details.dive[open] svg polyline");
-    assert.equal(await row(3).locator(".numtile").innerText(), "3", "number tile without #"); assert.match(await row(3).innerText(), /dive number/);
-    await row(1).locator("summary").click();
-    assert.match(await row(1).locator(".note").innerText(), /no longer exists on the device/);
-    assert.equal(await row(1).locator("svg:not(.pin):not(.trash)").count(), 0, "no chart is drawn from another dive's bytes");
+    await row(3).locator(".dive-open").click(); await page.waitForSelector("#diveView svg polyline");
+    assert.match(await page.locator("#diveView .dc-title").innerText(), /DIVE LOG \/ #3/i, "the page says which dive it is"); assert.match(await page.locator("#diveView").innerText(), /Computer's dive number/i);
+    await page.locator("#dcBack").tap(); await page.waitForSelector("#diveList .dive"); await row(1).locator(".dive-open").click(); await page.waitForSelector("#diveView .dc-title");
+    assert.match(await page.locator("#diveView .note").innerText(), /no longer exists on the device/);
+    assert.equal(await page.locator("#diveView svg.dc-svg").count(), 0, "no chart is drawn from another dive's bytes");
     console.log("PASS wrapped profile memory");
   } catch (e) {
     failed++; console.log("FAIL wrapped\n ", e.message.split("\n").slice(0, 4).join(" | "));
@@ -345,10 +345,10 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
     await page.locator(".dh-loc", { hasText: "Banda" }).tap(); await page.fill(".dh-edit input", "KOMODO"); await page.locator(".dh-save").tap(); await toastIs(/Location saved/);
     await until(() => locCalls.length >= 3, "the second date edit to reach the cloud"); assert.deepEqual(locCalls.at(-1).map((i) => i.location), ["Komodo"], "re-uses the existing spelling");
     // 5. per-dive field inside the dive
-    await page.locator("details.dive").first().locator("summary").tap(); await page.waitForSelector("details.dive[open] .dive-loc");
-    await page.fill("details.dive[open] .dive-loc", "Tulamben"); await page.locator("details.dive[open] .dive-loc-save").tap(); await toastIs(/Location saved/);
+    await page.locator(".dive").first().locator(".dive-open").tap(); await page.waitForSelector("#diveView .dive-loc");
+    await page.fill("#diveView .dive-loc", "Tulamben"); await page.locator("#diveView .dive-loc-save").tap(); await toastIs(/Location saved/);
     await until(async () => (await chips()).filter((c) => /Tulamben/.test(c)).length === 1, "the date header to show Tulamben");
-    assert.ok(await page.locator("details.dive[open]").count(), "the dive you are editing stays open");
+    assert.ok(await page.locator("#diveView").isVisible(), "the dive page stays open after saving the place"); await page.locator("#dcBack").tap(); await page.waitForSelector("#diveList .dive");
     // 6. clearing a place brings up the 'no location' banner; it opens the same question, pre-filled from other dives of that day where possible
     await page.locator(".dh-loc", { hasText: "Tulamben" }).tap(); await page.fill(".dh-edit input", ""); await page.locator(".dh-save").tap(); await toastIs(/Location cleared/);
     await page.waitForSelector("#locBanner", { state: "visible", timeout: 5000 }); assert.match(await page.locator("#locBannerText").innerText(), /1 dive has no location/);
@@ -610,7 +610,7 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
     await page.click("#connectBtn"); await page.waitForFunction(() => /Dive sync done: 2 on device, 2 new/.test(document.getElementById("diveProgress").textContent), null, { timeout: 15000 });
     await page.click("#locLater").catch(() => {});
     // the dive computers and their sync / import boxes are in the Import tab; the Dive log has only the list
-    await page.click("#navLog"); assert.equal(await page.locator("#devTabs, #importCard, #syncCard, #srcAddRow, #impFile").evaluateAll((els) => els.filter((e) => e.offsetParent !== null).length), 0, "no computer selector, sync or import box in the dive log"); assert.equal(await page.locator("#diveList details.dive").count(), 2);
+    await page.click("#navLog"); assert.equal(await page.locator("#devTabs, #importCard, #syncCard, #srcAddRow, #impFile").evaluateAll((els) => els.filter((e) => e.offsetParent !== null).length), 0, "no computer selector, sync or import box in the dive log"); assert.equal(await page.locator("#diveList .dive").count(), 2);
     await page.click("#navImport"); assert.ok(await page.locator("#devTabs").isVisible(), "computer selector in the Import tab");
     assert.equal(await page.locator("#devTabs button").count(), 1, "only the Cosmiq+ has dives: one tab"); assert.match(await page.locator("#devTabs button.active").innerText(), /Cosmiq\+ Gen 5.*2/); assert.ok(await page.locator("#srcAddRow").isVisible(), "a way to add another dive computer");
     assert.ok(await page.locator("#syncCard").isVisible() && !(await page.locator("#importCard").isVisible()), "Cosmiq shows the sync card");
@@ -627,24 +627,24 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
     assert.equal(u.device, "peregrine"); assert.equal(u.headerHex, ""); assert.equal(u.maxDepthM, 18.2); assert.equal(u.o2Percent, 32); const x = JSON.parse(u.extra); assert.equal(x.n, 42); assert.equal(x.s.length, 5); assert.deepEqual(x.s[2], [120, 18.2, 28]);
     assert.match(await page.locator("#devTabs button.active").innerText(), /Peregrine.*3/, "per-computer counts stay in the Import tab"); await openSource(page, "Cosmiq"); await page.waitForFunction(() => /Cosmiq\+ Gen 5/.test(document.querySelector("#devTabs button.active")?.textContent || ""), null, { timeout: 5000 }); assert.match(await page.locator("#devTabs button.active").innerText(), /Cosmiq\+ Gen 5.*2/);
     // ONE dive log: every dive once. 5 records, 1 of them the same dive as another -> 4 rows; the Peregrine record is the one shown (it is preferred over the Cosmiq+)
-    await openSource(page, "Peregrine"); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList details.dive").length === 4, null, { timeout: 5000 });
+    await openSource(page, "Peregrine"); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList .dive").length === 4, null, { timeout: 5000 });
     assert.match(await page.locator("#navLog").textContent(), /Dive log \(4\)/, "the nav counts every dive once"); assert.equal(await page.locator("#diveList > p").count(), 0, "no summary line above the list");
     const rows = await diveRows(page);
     assert.equal(rows[0].num, "4"); assert.deepEqual(rows.map((r) => r.chips[0]).sort(), ["Cosmiq+", "Peregrine", "Peregrine", "Peregrine"], "three Peregrine rows and the Cosmiq+ dive that only it recorded: " + JSON.stringify(rows)); assert.equal(rows.filter((r) => r.chips[0] === "Cosmiq+").length, 1); assert.equal(rows.filter((r) => r.also).length, 1, "only the dive recorded twice says so");
-    const merged = page.locator("#diveList details.dive", { has: page.locator(".badge.also") }); assert.equal(await merged.count(), 1, "one dive was recorded twice"); assert.match(await merged.locator("summary").innerText(), /Peregrine/); assert.match(await merged.locator(".badge.also").innerText(), /also on Cosmiq\+/); assert.equal(await merged.locator(".dive-num").innerText(), "1", "logbook number: your oldest dive is 1");
+    const merged = page.locator("#diveList .dive", { has: page.locator(".badge.also") }); assert.equal(await merged.count(), 1, "one dive was recorded twice"); assert.match(await merged.locator(".dive-open").innerText(), /Peregrine/); assert.match(await merged.locator(".badge.also").innerText(), /also on Cosmiq\+/); assert.equal(await merged.locator(".dive-num").innerText(), "1", "logbook number: your oldest dive is 1");
     // dive numbers: bold, boxed, no '#'; the logbook counts 1 (oldest) to 4 (newest)
-    const num = page.locator("details.dive .dive-num").first();
+    const num = page.locator(".dive .dive-num").first();
     assert.equal(await num.innerText(), "4"); const st = await num.evaluate((e) => { const c = getComputedStyle(e); return { w: c.fontWeight, br: c.borderTopWidth, bg: c.backgroundColor, rad: c.borderTopLeftRadius }; });
     assert.ok(+st.w >= 700, "bold"); assert.equal(st.br, "1px"); assert.notEqual(st.bg, "rgba(0, 0, 0, 0)"); assert.notEqual(st.rad, "0px");
     // a dive with the grid: horizontal depth lines labelled in metres, vertical time lines in minutes (this one is the Peregrine record of the shared dive)
-    await merged.locator("summary").click();
-    const svg = page.locator("details.dive[open] svg.chart"); await svg.waitFor();
+    await merged.locator(".dive-open").click();
+    const svg = page.locator("#diveView svg.dc-svg"); await svg.waitFor();
     const lines = await svg.locator("line").count(); assert.ok(lines >= 6, "grid lines drawn: " + lines);
     const labels = await svg.locator("text").evaluateAll((els) => els.map((e) => e.textContent)); assert.ok(labels.includes("0 m") && labels.includes("10") && labels.includes("30"), "depth labels: " + labels.join(","));
     await page.screenshot({ path: process.env.SHOT_PEREGRINE || "/tmp/shot-peregrine.png", fullPage: true });
     assert.match(await svg.getAttribute("aria-label"), /gridlines every 10 m/);
-    assert.match(await page.locator("details.dive[open]").innerText(), /28\.4 m[\s\S]*42 min[\s\S]*28\.0 .C[\s\S]*32%/, "the Peregrine's numbers, not the Cosmiq+'s");
-    assert.match(await page.locator("details.dive[open]").innerText(), /Imported from a file/);
+    assert.match(await page.locator("#diveView").innerText(), /28\.4 m[\s\S]*42 min[\s\S]*32%[\s\S]*28\.0 .C/, "the Peregrine's numbers, not the Cosmiq+'s");
+    assert.match(await page.locator("#diveView").innerText(), /Shearwater Peregrine/);
     // the same file again adds nothing; the same dive on both wrists counts once in the Summary and the regulator
     await page.click("#navImport"); await page.setInputFiles("#impFile", good); await page.waitForFunction(() => /0 new dives imported, 3 already there/.test(document.getElementById("impMsg").textContent), null, { timeout: 8000 });
     assert.equal(uploaded.length, 5, "no duplicate upload");
@@ -665,7 +665,7 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
     await page.evaluate(() => indexedDB.deleteDatabase("cosmiq")); await page.reload();
     await page.waitForFunction(() => /Dive log \(3\)/.test(document.getElementById("navLog").textContent), null, { timeout: 8000 });
     await page.click("#navImport"); assert.match(await page.locator("#devTabs button.active").innerText(), /Peregrine.*3/, "remembered the computer");
-    await page.click("#navLog"); await page.locator("#diveList details.dive").last().locator("summary").click(); await page.locator("details.dive[open] svg.chart").waitFor();
+    await page.click("#navLog"); await page.locator("#diveList .dive").last().locator(".dive-open").click(); await page.locator("#diveView svg.dc-svg").waitFor();
     assert.deepEqual(errors2, [], "page errors");
     console.log("PASS second dive computer");
   } catch (e) { failed++; console.log("FAIL second dive computer\n ", e.message.split("\n").slice(0, 8).join(" | "), "\n  ", (e.stack || "").split("\n").find((l) => l.includes("e2e.mjs"))); await page.screenshot({ path: "/tmp/fail-peregrine.png", fullPage: true }); }
@@ -728,10 +728,10 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
     const x = JSON.parse(u.extra); assert.equal(x.s.length, 4); assert.equal(x.iv, 10); assert.deepEqual(x.s[2], [30, 28.5, 27]);
     assert.equal(await page.evaluate(() => window.__pgDisconnected), true); assert.equal(await page.locator("#pgBtn").isDisabled(), false);
     assert.equal(sim.log.filter((l) => /^35/.test(l)).length, 4, "1 manifest + 3 dives were requested"); assert.equal(sim.log.at(-1), "shutdown");
-    assert.match(await page.locator("#devTabs button.active").innerText(), /Peregrine.*3/); assert.equal(await page.locator("details.dive").count(), 3);
+    assert.match(await page.locator("#devTabs button.active").innerText(), /Peregrine.*3/); assert.equal(await page.locator(".dive").count(), 3);
     assert.match(await page.locator("#impGoLog").innerText(), /3 new dives added to your dive log/, "the Import tab says where the dives went");
     await page.click("#navLog"); await page.waitForSelector("#locPrompt input", { state: "visible" }); assert.match(await page.locator("#locPrompt").innerText(), /3 new Peregrine dives/);
-    await page.locator("details.dive").first().locator("summary").click(); await page.waitForSelector("details.dive[open] svg.chart");
+    await page.locator(".dive").first().locator(".dive-open").click(); await page.waitForSelector("#diveView svg.dc-svg");
     // second run: nothing new, no dive is downloaded again
     await page.click("#navImport"); sim.log.length = 0; await page.click("#pgBtn");
     await page.waitForFunction(() => /Peregrine: 3 on the dive computer, 0 new/.test(document.getElementById("pgMsg").textContent), null, { timeout: 20000 });
@@ -745,7 +745,7 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
     // a Perdix (another model number) is accepted
     sim.setModel(5);
     await page.click("#pgBtn"); await page.waitForFunction(() => /Perdix: 3 on the dive computer, 3 new/.test(document.getElementById("pgMsg").textContent), null, { timeout: 20000 });
-    assert.equal(uploaded.length, 6); assert.deepEqual([...new Set(uploaded.slice(3).map((d) => d.device))], ["perdix"], "stored as Perdix dives, not Peregrine ones"); assert.equal(await page.locator("details.dive").count(), 3);
+    assert.equal(uploaded.length, 6); assert.deepEqual([...new Set(uploaded.slice(3).map((d) => d.device))], ["perdix"], "stored as Perdix dives, not Peregrine ones"); assert.equal(await page.locator(".dive").count(), 3);
     // the download log: every attempt above is written down, with its steps, identity, counts and bytes
     await page.locator("#btLogBox summary").click(); await page.waitForFunction(() => document.querySelectorAll("#btLogList li").length >= 7, null, { timeout: 5000 });
     assert.match(await page.locator("#btLogCount").innerText(), /\(\d+\)/); const sum = await page.locator("#btLogList").innerText();
@@ -786,17 +786,17 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
     await page.waitForFunction(() => /3 new dives imported/.test(document.getElementById("impMsg").textContent), null, { timeout: 20000 });
     const msg = await page.locator("#impMsg").innerText(); assert.match(msg, /2 skipped/); assert.match(msg, /3 uploaded/); assert.match(msg, /could not be read|implausible|unexpected/i, "the broken dive is reported: " + msg);
     assert.equal(uploaded.length, 3); assert.ok(uploaded.every((d) => d.device === "peregrine" && d.headerHex === "" && JSON.parse(d.extra).s.length > 50));
-    await page.click("#navLog"); assert.deepEqual(await page.locator("details.dive .dive-num").allInnerTexts(), ["3", "2", "1"], "the dive log counts its own dives: 1 = the oldest");
+    await page.click("#navLog"); assert.deepEqual(await page.locator(".dive .dive-num").allInnerTexts(), ["3", "2", "1"], "the dive log counts its own dives: 1 = the oldest");
     await page.waitForSelector("#locPrompt input", { state: "visible" });
-    await page.locator("details.dive").last().locator("summary").click(); const svg = page.locator("details.dive[open] svg.chart"); await svg.waitFor();
-    assert.ok((await svg.locator("line").count()) >= 6); assert.match(await page.locator("details.dive[open]").innerText(), /28\.5 m[\s\S]*20 min[\s\S]*32%/);
+    await page.locator(".dive").last().locator(".dive-open").click(); const svg = page.locator("#diveView svg.dc-svg"); await svg.waitFor();
+    assert.ok((await svg.locator("line").count()) >= 6); assert.match(await page.locator("#diveView").innerText(), /28\.5 m[\s\S]*20 min[\s\S]*32%/);
     // the same database again adds nothing; a ZIP (the account export) with one more dive adds just that one
     await page.click("#navImport"); await page.setInputFiles("#impFile", { name: "again.db", mimeType: "application/octet-stream", buffer: Buffer.from(dbBytes) });
     await page.waitForFunction(() => /0 new dives imported, 3 already there/.test(document.getElementById("impMsg").textContent), null, { timeout: 20000 });
     const zipBytes = makeZip([["SyncReport.txt", Buffer.from("ok"), 8], ["dive_data.db", Buffer.from(makeDb({ dives: [cloudDive(0), cloudDive(6)] })), 8]]);
     await page.setInputFiles("#impFile", { name: "account.zip", mimeType: "application/zip", buffer: Buffer.from(zipBytes) });
     await page.waitForFunction(() => /1 new dive imported, 1 already there/.test(document.getElementById("impMsg").textContent), null, { timeout: 20000 });
-    assert.equal(uploaded.length, 4); assert.equal(await page.locator("details.dive").count(), 4);
+    assert.equal(uploaded.length, 4); assert.equal(await page.locator(".dive").count(), 4);
     // drag and drop onto the card works like the chooser (the file need not be found in a folder dialog)
     await page.locator("#importCard").evaluate((card) => { const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(0)], "empty.db")); card.querySelector("#dropZone").dispatchEvent(new DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true })); window.__dropClass = card.className; });
     assert.match(await page.evaluate(() => window.__dropClass), /dropping/, "the box highlights while a file is dragged over it");
@@ -825,8 +825,8 @@ if (process.env.REAL_DB) {
     await page.setInputFiles("#impFile", process.env.REAL_DB);
     await page.waitForFunction(() => /dives? imported/.test(document.getElementById("impMsg").textContent), null, { timeout: 120000 });
     console.log("  real file:", await page.locator("#impMsg").innerText());
-    const nums = await page.locator("details.dive .dive-num").allInnerTexts(); console.log("  newest numbers:", nums.slice(0, 5).join(","), "oldest:", nums.slice(-3).join(","), "total", nums.length);
-    await page.locator("details.dive").first().locator("summary").click(); await page.locator("details.dive[open] svg.chart").waitFor(); await page.screenshot({ path: process.env.SHOT_REAL || "/tmp/shot-real.png", fullPage: true });
+    const nums = await page.locator(".dive .dive-num").allInnerTexts(); console.log("  newest numbers:", nums.slice(0, 5).join(","), "oldest:", nums.slice(-3).join(","), "total", nums.length);
+    await page.locator(".dive").first().locator(".dive-open").click(); await page.locator("#diveView svg.dc-svg").waitFor(); await page.screenshot({ path: process.env.SHOT_REAL || "/tmp/shot-real.png", fullPage: true });
     assert.deepEqual(errs, [], "page errors"); console.log("PASS real shearwater export");
   } catch (e) { failed++; console.log("FAIL real shearwater export\n ", e.message.split("\n").slice(0, 8).join(" | ")); await page.screenshot({ path: "/tmp/fail-real.png", fullPage: true }); }
   await ctx.close();
@@ -937,14 +937,14 @@ if (process.env.REAL_DB) {
     await page.waitForSelector("#ppResults .res"); await page.locator("#ppResults .res").first().click(); await page.click("#ppSave"); await page.waitForSelector("#placePicker", { state: "hidden" });
     assert.deepEqual(places.map((p) => p.name), ["Tulamben", "Komodo"]);
     // 2. a place that is already on the map does not open the map again (edit one dive's location)
-    await page.locator("details.dive").first().locator("summary").click(); const one = page.locator("details.dive[open] .dive-loc");
-    await one.fill("Tulamben"); await page.locator("details.dive[open] .dive-loc-save").click(); await page.waitForFunction(() => /Location saved/.test(document.getElementById("toast").textContent));
+    await page.locator(".dive").first().locator(".dive-open").click(); const one = page.locator("#diveView .dive-loc");
+    await one.fill("Tulamben"); await page.locator("#diveView .dive-loc-save").click(); await page.waitForFunction(() => /Location saved/.test(document.getElementById("toast").textContent));
     await page.waitForTimeout(500); assert.ok(!(await picker().isVisible()), "Tulamben is already on the map"); assert.equal(searches.length, 2, "no extra search");
     // 3. a new place in the per-date editor opens the map; 'Skip all' / the switch: it can be turned off
-    await one.fill("Wakatobi"); await page.locator("details.dive[open] .dive-loc-save").click(); await page.waitForSelector("#placePicker", { state: "visible" }); await titleIs(/Where is .Wakatobi.\?/);
+    await one.fill("Wakatobi"); await page.locator("#diveView .dive-loc-save").click(); await page.waitForSelector("#placePicker", { state: "visible" }); await titleIs(/Where is .Wakatobi.\?/);
     assert.equal(await page.locator("#ppAuto").isChecked(), true, "on by default"); await page.locator("#ppAuto").uncheck(); await page.click("#ppSkip"); await page.waitForSelector("#placePicker", { state: "hidden" });
     assert.equal(await page.evaluate(() => localStorage.getItem("mapAsk")), "0"); assert.equal(places.length, 2, "skipped: not saved");
-    await one.fill("Raja Ampat"); await page.locator("details.dive[open] .dive-loc-save").click(); await page.waitForFunction(() => /Location saved/.test(document.getElementById("toast").textContent));
+    await one.fill("Raja Ampat"); await page.locator("#diveView .dive-loc-save").click(); await page.waitForFunction(() => /Location saved/.test(document.getElementById("toast").textContent));
     await page.waitForTimeout(500); assert.ok(!(await picker().isVisible()), "switched off: the map stays closed"); assert.equal(searches.length, 3, "and no search is made");
     // 4. what was skipped is still offered: the bar in the dive log and the orange buttons under the Summary map
     await page.waitForFunction(() => /1 place is not on the map yet/.test(document.getElementById("placeBannerText").textContent), null, { timeout: 5000 });
@@ -1004,10 +1004,10 @@ if (process.env.REAL_DB) {
     await page.click("#navSummary"); await page.waitForFunction(() => document.querySelectorAll("#sumMap .leaflet-marker-icon").length === 2, null, { timeout: 8000 });
     assert.match(await page.locator("#mapMsg").innerText(), /3 places . 2 on the map . 1 still to place/);
     // 5. the single-dive box works the same; editing the text after picking drops the chosen position
-    await page.click("#navLog"); await page.locator("details.dive").first().locator("summary").click(); const one = page.locator("details.dive[open] .dive-loc");
+    await page.click("#navLog"); await page.locator(".dive").first().locator(".dive-open").click(); const one = page.locator("#diveView .dive-loc");
     await one.click(); await one.pressSequentially("bunak", { delay: 30 }); await box.locator(".sg").first().waitFor({ state: "visible" }); await box.locator(".sg").first().click(); assert.ok(await one.evaluate((e) => e.classList.contains("onmap")));
     await one.press("End"); await one.pressSequentially("2", { delay: 20 }); assert.ok(!(await one.evaluate((e) => e.classList.contains("onmap"))), "edited: no longer the chosen place");
-    await page.locator("details.dive[open] .dive-loc-save").click(); await page.waitForSelector("#placePicker", { state: "visible" }); await page.waitForFunction(() => /Where is .Bunaken2.\?/.test(document.getElementById("ppTitle").textContent)); await page.click("#ppSkip");
+    await page.locator("#diveView .dive-loc-save").click(); await page.waitForSelector("#placePicker", { state: "visible" }); await page.waitForFunction(() => /Where is .Bunaken2.\?/.test(document.getElementById("ppTitle").textContent)); await page.click("#ppSkip");
     // 6. 'Turn off' stops the lookups
     await one.fill(""); await one.pressSequentially("siladen", { delay: 20 }); await page.waitForTimeout(100); await box.locator(".sg-off").waitFor({ state: "visible", timeout: 8000 }).catch(() => {});
     if (!(await box.isVisible())) await one.pressSequentially("x", { delay: 20 }); await box.locator(".sg-off").first().click({ timeout: 8000 });
@@ -1105,7 +1105,7 @@ if (process.env.REAL_DB) {
       assert.equal(fit.n, 6, "Overview, Dive log, Import, Certificates, Trips, Device"); assert.ok(fit.scroll && fit.within, "the menu fits a " + w + " px phone"); assert.deepEqual(fit.clipped, [], "no menu label is cut off at " + w + " px (even with a three digit dive count)"); await page.keyboard.press("Escape"); await page.waitForTimeout(250); }
     await page.setViewportSize({ width: 412, height: 915 });
     // 3. the fonts: Geist for text (buttons and inputs too), Geist Mono for numbers; loaded from this app
-    await page.locator("details.dive").first().locator("summary").click().catch(() => {}); await page.waitForTimeout(300);
+    await page.locator(".dive").first().locator(".dive-open").click().catch(() => {}); await page.waitForTimeout(300);
     const f = await page.evaluate(async () => { await document.fonts.ready; const fam = (s) => getComputedStyle(document.querySelector(s)).fontFamily.split(",")[0].replace(/"/g, ""); return { body: fam("body"), button: fam("#connectBtn"), input: fam("input"), mono: fam(".dive-num"), meta: fam(".dive-meta"), sans: document.fonts.check("16px Geist"), monoOk: document.fonts.check("16px 'Geist Mono'"), loaded: [...document.fonts].filter((x) => x.status === "loaded").map((x) => x.family.replace(/"/g, "")).sort() }; });
     assert.equal(f.body, "Geist"); assert.equal(f.button, "Geist", "buttons use the page font"); assert.equal(f.input, "Geist", "inputs use the page font"); assert.equal(f.mono, "Geist Mono", "dive numbers in the mono font"); assert.equal(f.meta, "Geist Mono"); assert.ok(f.sans && f.monoOk, "both fonts are loaded"); assert.deepEqual(f.loaded, ["Geist", "Geist Mono"]);
     assert.deepEqual(bad.filter((u) => !/photon|nominatim|tile\.openstreetmap|favicon/.test(u)), [], "no failed requests (fonts and icons are found)"); assert.deepEqual(errs, [], "page errors"); console.log("PASS tab icons and fonts");
@@ -1277,9 +1277,9 @@ if (process.env.REAL_DB) {
     await page.waitForFunction(() => /1 new dive imported/.test(document.getElementById("impMsg").textContent), null, { timeout: 15000 });
     assert.match(await page.locator("#impMsg").innerText(), /1 uploaded/); assert.equal(uploaded.length, 1);
     assert.ok(uploaded[0].device === "garmin" && uploaded[0].headerHex === "" && uploaded[0].startedAt === "2025-02-04T09:30:00" && uploaded[0].maxDepthM === 25.3 && uploaded[0].o2Percent === 32 && JSON.parse(uploaded[0].extra).n === 57);
-    await page.click("#navLog"); await page.waitForSelector("#locPrompt input", { state: "visible" }); assert.equal(await page.locator("details.dive .dive-num").first().innerText(), "1", "the dive log's own number: the first dive"); assert.match(await page.locator("#diveList details.dive").first().locator("summary").innerText(), /Garmin/);
-    await page.locator("details.dive").first().locator("summary").click(); await page.locator("details.dive[open] svg.chart").waitFor();
-    assert.match(await page.locator("details.dive[open]").innerText(), /25\.3 m[\s\S]*10 min[\s\S]*32%/); assert.match(await page.locator("details.dive[open]").innerText(), /Imported from a file from the Garmin Descent/);
+    await page.click("#navLog"); await page.waitForSelector("#locPrompt input", { state: "visible" }); assert.equal(await page.locator(".dive .dive-num").first().innerText(), "1", "the dive log's own number: the first dive"); assert.match(await page.locator("#diveList .dive").first().locator(".dive-open").innerText(), /Garmin/);
+    await page.locator(".dive").first().locator(".dive-open").click(); await page.locator("#diveView svg.dc-svg").waitFor();
+    assert.match(await page.locator("#diveView").innerText(), /25\.3 m[\s\S]*10 min[\s\S]*32%/); assert.match(await page.locator("#diveView").innerText(), /Garmin Descent/);
     // again: nothing new. A Garmin Connect ZIP (export of everything): other activities are skipped and said so
     await page.click("#navImport"); await page.setInputFiles("#impFile", { name: "again.fit", mimeType: "application/octet-stream", buffer: d1 });
     await page.waitForFunction(() => /0 new dives imported, 1 already there/.test(document.getElementById("impMsg").textContent), null, { timeout: 15000 });
@@ -1443,7 +1443,7 @@ if (process.env.REAL_DB) {
   await page.route("**/api/share/copy", (r) => { calls.push(["copy", JSON.parse(r.request().postData())]); return r.fulfill({ json: { copied: 2, to: "togar@example.com" } }); });
   await page.route("**/api/share/remove", (r) => { calls.push(["remove", JSON.parse(r.request().postData())]); received = []; serverDives = mine.sharon; return r.fulfill({ json: { removed: 2 } }); });
   try {
-    await page.goto(base); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList details.dive").length === 2, null, { timeout: 8000 });
+    await page.goto(base); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList .dive").length === 2, null, { timeout: 8000 });
     // her own Perdix is the record shown for the dive Togar also recorded (his Peregrine copy and her Garmin hide behind it); the dive only he has stays, marked as from him
     const rows = await diveRows(page);
     assert.deepEqual(rows[1].chips, ["Perdix"]); assert.equal(rows[1].also, "also on Garmin, Peregrine", "the dive on three computers: one row, hers shown"); assert.deepEqual(rows[0].chips, ["Peregrine", "from Togar"], "the dive only he has stays, marked as from him");
@@ -1464,7 +1464,7 @@ if (process.env.REAL_DB) {
     // remove what was shared with her: asks twice, then it is gone from the server and from this device, and the log shows only hers
     await page.locator(".share-remove").click(); assert.equal(calls.filter((c) => c[0] === "remove").length, 0); await page.locator(".share-remove").click();
     await page.waitForFunction(() => document.querySelectorAll("#shareInList .share-remove").length === 0, null, { timeout: 5000 }); assert.deepEqual(calls.filter((c) => c[0] === "remove").map((c) => c[1]), [{ from: "togar@example.com" }]);
-    await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList details.dive").length === 1, null, { timeout: 5000 }); assert.match(await page.locator("#diveList details.dive").first().locator("summary").innerText(), /Perdix/); assert.ok(!/from Togar/.test(await page.locator("#diveList").innerText()), "his dives are gone from her log");
+    await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList .dive").length === 1, null, { timeout: 5000 }); assert.match(await page.locator("#diveList .dive").first().locator(".dive-open").innerText(), /Perdix/); assert.ok(!/from Togar/.test(await page.locator("#diveList").innerText()), "his dives are gone from her log");
     assert.equal(await page.evaluate(() => new Promise((res) => { const r = indexedDB.open("cosmiq", 1); r.onsuccess = () => { const q = r.result.transaction("dives").objectStore("dives").getAll(); q.onsuccess = () => res(q.result.filter((d) => d.sharedFrom).length); }; })), 0, "removed from this device too");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no horizontal scroll"); assert.deepEqual(errs, [], "page errors");
     console.log("PASS sharing dive logs");
@@ -1482,20 +1482,20 @@ if (process.env.REAL_DB) {
   await page.route("**/api/dives", (r) => r.request().method() === "GET" ? r.fulfill({ json: { dives: serverDives, deleted } }) : r.fulfill({ json: { stored: 0 } })); await page.route("**/api/dives/location", (r) => r.fulfill({ json: { updated: 1 } }));
   await page.route("**/api/dives/delete", (r) => { const b = JSON.parse(r.request().postData()); calls.push(b.fingerprints); if (failNext) { failNext = false; return r.fulfill({ status: 500, json: { error: "down" } }); } serverDives = serverDives.filter((d) => !b.fingerprints.includes(d.fingerprint)); deleted = [...deleted, ...b.fingerprints]; return r.fulfill({ json: { deleted: b.fingerprints.length } }); });
   try {
-    await page.goto(base); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList details.dive").length === 2, null, { timeout: 8000 });
-    const first = page.locator("#diveList details.dive").nth(1);                              // the older dive: her Perdix dive with Togar's Peregrine copy behind it
-    assert.equal(await page.locator(".del-trash").count(), 2, "every dive row has a small bin"); assert.equal(await page.locator(".del-confirm").count(), 0, "nothing is asked until you tap it"); assert.ok(!(await first.evaluate((e) => e.open)), "the row is closed");
-    await first.locator(".del-trash").tap(); await page.waitForSelector(".del-confirm"); assert.ok(await first.evaluate((e) => e.open), "tapping the bin opens the row to ask there");
+    await page.goto(base); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList .dive").length === 2, null, { timeout: 8000 });
+    const first = page.locator("#diveList .dive").nth(1);                              // the older dive: her Perdix dive with Togar's Peregrine copy behind it
+    assert.equal(await page.locator(".del-trash").count(), 2, "every dive row has a small bin"); assert.equal(await page.locator(".del-confirm").count(), 0, "nothing is asked until you tap it"); assert.ok(!(await page.locator("#diveView").isVisible()), "the dive page is not open");
+    await first.locator(".del-trash").tap(); await page.waitForSelector(".del-confirm"); assert.ok(!(await page.locator("#diveView").isVisible()), "tapping the bin asks in the list: it does not open the dive");
     const txt = await page.locator(".del-confirm").innerText(); assert.match(txt, /Delete dive 1\?/); assert.match(txt, /cannot be undone/); assert.match(txt, /Peregrine/, "says that the copy from another computer goes too"); assert.match(txt, /not come back when you sync or import/);
-    await page.locator(".del-no").tap(); await page.waitForFunction(() => document.querySelectorAll(".del-confirm").length === 0); assert.equal(calls.length, 0, "Keep it: nothing deleted"); assert.equal(await page.locator("#diveList details.dive").count(), 2);
+    await page.locator(".del-no").tap(); await page.waitForFunction(() => document.querySelectorAll(".del-confirm").length === 0); assert.equal(calls.length, 0, "Keep it: nothing deleted"); assert.equal(await page.locator("#diveList .dive").count(), 2);
     // delete: the connection fails first, so the dive is gone from this phone at once and the cloud is told later
-    await first.locator(".del-trash").tap(); await page.locator(".del-yes").tap(); await page.waitForFunction(() => document.querySelectorAll("#diveList details.dive").length === 1, null, { timeout: 5000 });
+    await first.locator(".del-trash").tap(); await page.locator(".del-yes").tap(); await page.waitForFunction(() => document.querySelectorAll("#diveList .dive").length === 1, null, { timeout: 5000 });
     assert.deepEqual(calls[0].sort(), [all0[0].fingerprint, all0[1].fingerprint].sort(), "the dive and its hidden copy are deleted together"); assert.match(await page.locator("#navLog").textContent(), /Dive log \(1\)/);
-    await page.reload(); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList details.dive").length === 1, null, { timeout: 8000 });
+    await page.reload(); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList .dive").length === 1, null, { timeout: 8000 });
     await page.waitForFunction(() => true); await page.waitForTimeout(500); assert.equal(calls.length, 2, "the failed deletion is sent again the next time"); assert.deepEqual(deleted.sort(), [all0[0].fingerprint, all0[1].fingerprint].sort());
     // the cloud answers with a stale list that still holds the dive: it stays deleted on this phone
-    serverDives = [...all0]; await page.reload(); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList details.dive").length === 1, null, { timeout: 8000 }); await page.waitForTimeout(500);
-    assert.equal(await page.locator("#diveList details.dive").count(), 1); assert.match(await page.locator("#diveList details.dive").first().locator("summary").innerText(), /Perdix/);
+    serverDives = [...all0]; await page.reload(); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList .dive").length === 1, null, { timeout: 8000 }); await page.waitForTimeout(500);
+    assert.equal(await page.locator("#diveList .dive").count(), 1); assert.match(await page.locator("#diveList .dive").first().locator(".dive-open").innerText(), /Perdix/);
     assert.equal(await page.evaluate(() => new Promise((res) => { const r = indexedDB.open("cosmiq", 1); r.onsuccess = () => { const q = r.result.transaction("dives").objectStore("dives").getAll(); q.onsuccess = () => res(q.result.filter((d) => d.deleted).length); }; })), 2, "only the fingerprints of the deleted dives are kept");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no horizontal scroll"); assert.deepEqual(errs, [], "page errors");
     console.log("PASS delete a dive");
@@ -1558,6 +1558,62 @@ if (process.env.REAL_DB) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no horizontal scroll"); assert.deepEqual(errs, [], "page errors");
     console.log("PASS dive trips");
   } catch (e) { failed++; console.log("FAIL dive trips\n ", e.message.split("\n").slice(0, 6).join(" | "), "\n  ", (e.stack || "").split("\n").find((l) => l.includes("e2e.mjs"))); await page.screenshot({ path: "/tmp/fail-trips.png", fullPage: true }); }
+  await ctx.close();
+}
+// ---- scenario: the dive page (figures, interactive profile with replay, facts, notes and buddy, UDDF export, prev / next, back, delete) ----
+{
+  const prof = (fast) => { const d = []; for (let i = 0; i < 24; i++) d.push(Math.min(30, (i + 1) * 1.25)); for (let i = 0; i < 30; i++) d.push(30); const up = fast ? 20 : 6; for (let m = 30 - up / 6; m > 5; m -= up / 6) d.push(+m.toFixed(1)); for (let i = 0; i < 18; i++) d.push(5 + (i % 2 ? 0.3 : -0.2)); d.push(2, 0, 0); return d.map((m, i) => [(i + 1) * 10, +m.toFixed(2), 28]); };
+  const mk = (n, iso, fast, over = {}) => { const s = prof(fast); return { fingerprint: (0xc00000000000 + n).toString(16).padStart(12, "0"), device: "peregrine", startedAt: iso, mode: "scuba", durationSec: s[s.length - 1][0], maxDepthM: 30, o2Percent: 32, headerHex: "", profileHex: "", location: "Komodo", note: "", buddy: "", extra: JSON.stringify({ n: 100 + n, t: 28, iv: 10, s }), ...over }; };
+  let serverDives = [mk(1, "2025-04-02T09:00:00", false), mk(2, "2025-04-03T09:00:00", true)]; const calls = { notes: [], del: [] };
+  const ctx = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers: "block", acceptDownloads: true }); const page = await ctx.newPage(); const errs = []; page.on("pageerror", (e) => errs.push(e.message));
+  await page.route("**/api/me", (r) => r.fulfill({ json: { email: "you@example.com", name: "Me", version: "0.0.0" } })); await page.route("**/api/regulator", (r) => r.fulfill({ json: { regulator: null } }));
+  await page.route("**/api/profile", (r) => r.fulfill({ json: { avatar: null, fullName: "Me", latestCertId: "", dan: { number: "", plan: "", validUntil: "" } } })); await page.route("**/api/certs", (r) => r.fulfill({ json: { certs: [] } })); await page.route("**/api/places", (r) => r.fulfill({ json: { places: [{ name: "Komodo", lat: -8.5, lon: 119.5 }] } })); await page.route("**/api/keys", (r) => r.fulfill({ json: { keys: [], max: 10 } }));
+  await page.route("**/api/dives", (r) => r.request().method() === "GET" ? r.fulfill({ json: { dives: serverDives, deleted: [] } }) : r.fulfill({ json: { stored: 0 } })); await page.route("**/api/dives/location", (r) => r.fulfill({ json: { updated: 1 } }));
+  await page.route("**/api/dives/notes", (r) => { const b = JSON.parse(r.request().postData()); calls.notes.push(b.items); for (const i of b.items) serverDives = serverDives.map((d) => (d.fingerprint === i.fingerprint ? { ...d, note: i.note, buddy: i.buddy } : d)); return r.fulfill({ json: { updated: b.items.length } }); });
+  await page.route("**/api/dives/delete", (r) => { const b = JSON.parse(r.request().postData()); calls.del.push(b.fingerprints); serverDives = serverDives.filter((d) => !b.fingerprints.includes(d.fingerprint)); return r.fulfill({ json: { deleted: b.fingerprints.length } }); });
+  const done = () => page.waitForFunction(() => /Saved|saved/.test(document.getElementById("toast")?.textContent || ""), null, { timeout: 5000 });
+  try {
+    await page.goto(base); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList .dive").length === 2, null, { timeout: 8000 });
+    // tapping a dive opens its page (the Dive log tab stays marked); the list keeps its own place
+    await page.locator("#diveList .dive").first().locator(".dive-open").click(); await page.waitForSelector("#diveView .dc-title", { state: "visible" }); assert.ok(!(await page.locator("#logView").isVisible()), "the list is hidden behind the page"); assert.ok(await page.locator("#navLog").evaluate((e) => e.classList.contains("active")), "the Dive log tab stays marked");
+    assert.match(await page.locator("#diveView .dc-title").innerText(), /DIVE LOG \/ #2[\s\S]*Komodo/i); assert.match(await page.locator("#diveView .dc-meta").innerText(), /2025[\s\S]*09:00[\s\S]*EAN32 32%[\s\S]*Shearwater Peregrine/i);
+    const figs = (await page.locator(".dc-fig").allInnerTexts()).map((x) => x.replace(/\s+/g, " ")); assert.match(figs[0], /MAX DEPTH 30\.0 m/i); assert.match(figs[1], /DIVE TIME \d+ min 09:00/i); assert.match(figs[2], /GAS MIX EAN32 32% O. . PPO. 1\.[23]\d at max/i); assert.match(figs[3], /MIN TEMP 28\.0 .C flat all dive/i);
+    // the profile: Depth and Temp on, NDL disabled (not stored), Ascent off; the cursor starts at the deepest point
+    const sers = await page.locator(".dc-ser").evaluateAll((els) => els.map((e) => [e.textContent.trim(), e.getAttribute("aria-pressed"), e.disabled])); assert.deepEqual(sers, [["Depth", "true", false], ["Temp", "true", false], ["NDL", null, true], ["Ascent", "false", false]]);
+    assert.ok(await page.locator("#diveView svg.dc-svg polyline.dc-line").count() === 1 && await page.locator("#diveView svg.dc-svg polyline.dc-temp").count() === 1, "depth and temperature lines"); assert.match(await page.locator("#dcRead").innerText(), /\d\d:\d\d\s+30\.0 m\s+28\.0 .C/);
+    const t0 = await page.locator("#dcRead").innerText(); await page.locator("svg.dc-svg").focus(); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowLeft"); assert.notEqual(await page.locator("#dcRead").innerText(), t0, "arrow keys move the cursor");
+    await page.locator("svg.dc-svg").click({ position: { x: 20, y: 100 } }); assert.match(await page.locator("#dcRead").innerText(), /^00:\d\d/, "tapping the chart reads that moment");
+    await page.locator('.dc-ser[data-s="temp"]').click(); assert.equal(await page.locator("#diveView svg polyline.dc-temp").count(), 0, "Temp switched off"); await page.locator('.dc-ser[data-s="temp"]').click();
+    assert.equal(await page.locator("#diveView svg polyline.dc-fast").count(), 0, "no fast ascent drawn while Ascent is off"); await page.locator('.dc-ser[data-s="asc"]').click(); assert.ok(await page.locator("#diveView svg polyline.dc-fast").count() >= 1, "a fast ascent (20 m/min) is drawn in red when Ascent is on"); assert.match(await page.locator("#dcRead").innerText(), /m\/min/, "the reading says the ascent rate");
+    // replay: plays on, pauses, and the slider follows
+    await page.locator('.dc-sp[data-sp="8"]').click(); await page.locator("#dcSlide").fill("0"); const before = await page.locator("#dcTime").innerText(); await page.click("#dcPlay"); assert.equal(await page.locator("#dcPlay").getAttribute("aria-label"), "Pause the dive replay"); await page.waitForFunction((b) => document.getElementById("dcTime").textContent !== b, before, { timeout: 5000 }); await page.click("#dcPlay"); assert.equal(await page.locator("#dcPlay").getAttribute("aria-label"), "Play the dive replay");
+    // the facts, gear and place
+    const facts = (await page.locator(".dc-fact").allInnerTexts()).map((x) => x.replace(/\s+/g, " ")); assert.equal(facts.length, 4); assert.match(facts[0], /BELOW 30 M/i); assert.match(facts[1], /DESCENT 2\d m in \d:\d\d/i); assert.match(facts[2], /MAX ASCENT . (1[5-9]|2\d)\.\d m\/min/i, "the fast ascent"); assert.match(facts[3], /SAFETY STOP . [1-4] min at 5/i); assert.ok(await page.locator("#diveView .dc-stop").count() === 1, "the safety stop is marked on the chart");
+    const gear = (await page.locator(".dc-gear").innerText()).replace(/\s+/g, " "); assert.match(gear, /Computer Shearwater Peregrine/); assert.match(gear, /Sample interval 10 s . profile complete/); assert.match(gear, /Position 8\.5000. S . 119\.5000. E/);
+    assert.ok(await page.locator("#diveView .dive-loc").inputValue() === "Komodo", "the place can be edited here");
+    // previous / next dive
+    assert.ok(await page.locator('.dc-step[aria-label^="Next"]').isDisabled(), "no newer dive"); await page.locator('.dc-step[aria-label^="Previous"]').click(); await page.waitForFunction(() => /#1/.test(document.querySelector("#diveView .dc-title").textContent)); assert.ok(await page.locator('.dc-step[aria-label^="Previous"]').isDisabled(), "no older dive");
+    assert.equal(await page.locator("#diveView svg polyline.dc-fast").count(), 0, "this dive has no fast ascent"); await page.locator('.dc-step[aria-label^="Next"]').click(); await page.waitForFunction(() => /#2/.test(document.querySelector("#diveView .dc-title").textContent));
+    // notes and buddy
+    assert.match(await page.locator("#dcNoteText").innerText(), /No notes for this dive yet/); await page.click("#dcNoteBtn"); await page.fill("#dcNoteIn", "Manta at the cleaning station.\nVisibility 20 m."); assert.match(await page.locator("#dcNoteCount").innerText(), /^\d+ \/ 2000$/); await page.click("#dcNoteSave"); await done();
+    assert.deepEqual(calls.notes.at(-1), [{ fingerprint: serverDives[1].fingerprint, note: "Manta at the cleaning station.\nVisibility 20 m.", buddy: "" }]); assert.match(await page.locator("#dcNoteText").innerText(), /Manta at the cleaning station\.\s+Visibility 20 m\./); assert.equal(await page.locator("#dcNoteBtn").innerText(), "Edit note");
+    await page.click("#dcBuddyBtn"); await page.fill("#dcBuddyIn", "Sharon"); await page.click("#dcBuddySave"); await page.waitForFunction(() => /Buddy: Sharon/.test(document.getElementById("dcBuddyBtn").textContent)); assert.equal(calls.notes.at(-1)[0].buddy, "Sharon"); assert.equal(calls.notes.at(-1)[0].note, "Manta at the cleaning station.\nVisibility 20 m.", "saving the buddy keeps the note");
+    await page.click("#dcNoteBtn"); await page.click("#dcNoteCancel"); assert.match(await page.locator("#dcNoteText").innerText(), /Manta/, "Cancel keeps the note");
+    // a reload: the note and the buddy come back from the account
+    await page.reload(); await page.click("#navLog"); await page.waitForFunction(() => document.querySelectorAll("#diveList .dive").length === 2, null, { timeout: 8000 }); await page.waitForTimeout(500); await page.locator("#diveList .dive").first().locator(".dive-open").click(); await page.waitForSelector("#diveView .dc-title", { state: "visible" });
+    assert.match(await page.locator("#dcNoteText").innerText(), /Manta at the cleaning station/); assert.match(await page.locator("#dcBuddyBtn").innerText(), /Buddy: Sharon/);
+    // export as UDDF: a real file that holds the dive, place, buddy and note
+    const dl = page.waitForEvent("download"); await page.click("#dcExport"); const file = await dl; assert.match(file.suggestedFilename(), /^dive-2-komodo-2025-04-03\.uddf$/); const xml = fs.readFileSync(await file.path(), "utf8");
+    assert.match(xml, /<uddf [^>]*version="3\.2\.2">/); assert.match(xml, /<name>Komodo<\/name><geography><latitude>-8\.5<\/latitude><longitude>119\.5<\/longitude>/); assert.match(xml, /<firstname>Sharon<\/firstname>/); assert.match(xml, /<para>Manta at the cleaning station\.<\/para><para>Visibility 20 m\.<\/para>/); assert.match(xml, /<greatestdepth>30<\/greatestdepth>/); assert.ok((xml.match(/<waypoint>/g) || []).length > 40, "the depth samples");
+    // back: the Back link and the phone's own back gesture both return to the list
+    await page.click("#dcBack"); await page.waitForSelector("#logView", { state: "visible" }); assert.ok(!(await page.locator("#diveView").isVisible()));
+    await page.locator("#diveList .dive").first().locator(".dive-open").click(); await page.waitForSelector("#diveView .dc-title", { state: "visible" }); await page.goBack(); await page.waitForSelector("#logView", { state: "visible" }); assert.ok(!(await page.locator("#diveView").isVisible()), "the back gesture closes the page");
+    // delete from the page: asks first; the page closes and the list has one dive less
+    await page.locator("#diveList .dive").first().locator(".dive-open").click(); await page.waitForSelector("#diveView .dc-title", { state: "visible" }); await page.click("#diveView .dc-del"); await page.waitForSelector("#diveView .del-confirm"); assert.equal(calls.del.length, 0, "asks first"); await page.click("#diveView .del-no"); assert.equal(await page.locator("#diveView .del-confirm").count(), 0);
+    await page.click("#diveView .dc-del"); await page.click("#diveView .del-yes"); await page.waitForSelector("#logView", { state: "visible" }); await page.waitForFunction(() => document.querySelectorAll("#diveList .dive").length === 1, null, { timeout: 5000 }); assert.equal(calls.del.length, 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no horizontal scroll"); assert.deepEqual(errs, [], "page errors");
+    console.log("PASS dive page");
+  } catch (e) { failed++; console.log("FAIL dive page\n ", e.message.split("\n").slice(0, 6).join(" | "), "\n  ", (e.stack || "").split("\n").find((l) => l.includes("e2e.mjs"))); await page.screenshot({ path: "/tmp/fail-divepage.png", fullPage: true }); }
   await ctx.close();
 }
 await browser.close(); server.close(); process.exit(failed ? 1 : 0);

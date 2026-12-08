@@ -314,9 +314,9 @@
             .btn-main:disabled { opacity: .5; }
             .bar { height: 6px; background: var(--bg-e9ecef); border-radius: 3px; overflow: hidden; margin: 8px 0 4px; }
             #diveBar { height: 100%; width: 0; background: var(--green); transition: width .2s; }
-            details.dive { background: var(--bg-fff); border-radius: 12px; margin-bottom: 8px; box-shadow: 0 2px 5px rgba(0,0,0,.05); }
-            details.dive summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 12px; min-height: 44px; cursor: pointer; flex-wrap: wrap; }
-            details.dive summary::-webkit-details-marker { display: none; }
+            .dive { display: flex; flex-wrap: wrap; align-items: center; background: var(--bg-fff); border-radius: 12px; margin-bottom: 8px; box-shadow: 0 2px 5px rgba(0,0,0,.05); }
+            .dive-open { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; min-height: 44px; text-align: left; background: none; color: inherit; border: 0; border-radius: 12px; font: inherit; cursor: pointer; width: auto; }
+            .dive-open:hover { background: var(--bg-f8f9fa); } .dive .del-trash { margin: 0 6px 0 0; } .dive .del-row { flex: 1 0 100%; margin: 0 12px 12px; }
             .dive-date { font-weight: 600; font-size: 14px; }
             .dive-meta { margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--tx-495057); }
             .dive-mode { font-size: 11px; text-transform: uppercase; padding: 2px 8px; border-radius: 10px; background: var(--bg-e3f2fd); color: var(--tx-0b5ed7); }
@@ -541,6 +541,33 @@
             .devchip { font-size: 11px; font-weight: 600; color: var(--tx-495057); background: var(--bg-e9ecef); border-radius: 10px; padding: 2px 8px; margin-left: 6px; white-space: nowrap; } .devchip.shared { color: var(--tx-1864ab); background: var(--bg-e7f5ff); }
             .srclist { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; } .srcbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 12px 14px; background: var(--bg-f1f3f5); color: var(--tx-212529); border-radius: 10px; font-size: 15px; } .srcbtn span { font-size: 12px; }
             .linkbtn { background: none; color: var(--tx-1864ab); font-size: 13px; font-weight: 600; padding: 8px 4px; min-height: 36px; } #srcAddRow { margin: -2px 0 10px; }
+            /* ---------- the dive page ---------- */
+            #diveView { max-width: 1180px; min-width: 0; } #diveView section, #diveView .dc-side { min-width: 0; }
+            .dc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; } .dc-back { font-size: 15px; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; } .dc-nav { display: flex; gap: 8px; }
+            #diveView .btn { border: 1px solid var(--bd-ced4da); background: var(--bg-fff); color: var(--tx-212529); border-radius: 10px; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; }
+            #diveView .btn.sq { width: 44px; padding: 0; justify-content: center; } #diveView .btn.pri { background: var(--blue, #007bff); color: #fff; border-color: transparent; } #diveView .btn[disabled] { opacity: .4; cursor: default; }
+            #diveView svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+            .dc-title h1 { margin: 4px 0 4px; font-size: 30px; line-height: 1.1; } .dc-meta { font-size: 12.5px; letter-spacing: .03em; color: var(--tx-6c757d); line-height: 1.6; text-transform: uppercase; }
+            #diveView .cap { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--tx-6c757d); font-weight: 600; } #diveView h2 { margin: 0; font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--tx-495057); font-weight: 700; }
+            .dc-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; } .dc-fig .dc-v { font-family: var(--mono); font-size: 28px; font-weight: 700; margin: 6px 0 2px; white-space: nowrap; } .dc-fig .dc-v small { font-size: 17px; font-weight: 600; } .dc-s { font-family: var(--mono); font-size: 11px; color: var(--tx-6c757d); text-transform: uppercase; letter-spacing: .03em; }
+            .dc-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; } .dc-side { display: flex; flex-direction: column; gap: 16px; }
+            .dc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; } .dc-sers { display: flex; gap: 6px; overflow-x: auto; }
+            .dc-ser { flex: none; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--bd-ced4da); background: var(--bg-fff); color: var(--tx-495057); font-size: 14px; font-weight: 600; display: flex; gap: 8px; align-items: center; } .dc-ser.on { background: var(--bg-e7f5ff); border-color: var(--bd-339af0); color: var(--tx-1864ab); } .dc-ser[disabled] { border-style: dashed; color: var(--tx-868e96); background: transparent; }
+            .dc-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+            .dc-read { display: flex; justify-content: space-between; gap: 8px; min-height: 42px; align-items: center; margin: 0 0 6px; padding: 8px 12px; border-radius: 10px; background: var(--bg-f1f3f5); font-size: 14px; font-weight: 700; } .dc-rd { color: #007bff; } .dc-rt { color: #e67700; } .dc-ra { color: var(--tx-495057); }
+            .dc-chart { width: 100%; } svg.dc-svg { display: block; width: 100%; height: auto; touch-action: pan-y; -webkit-user-select: none; user-select: none; } svg.dc-svg:focus-visible { outline: 2px solid #339af0; outline-offset: 2px; border-radius: 6px; }
+            .dc-lbl { font-family: var(--mono); font-size: 11px; fill: var(--tx-6c757d); } .dc-tl { fill: #e67700; } .dc-gl { stroke: var(--bd-e9ecef); stroke-width: 1; } .dc-axis { stroke: var(--bd-adb5bd); stroke-width: 1; } .dc-gap { fill: var(--bd-adb5bd); opacity: .25; }
+            .dc-area { fill: #007bff; fill-opacity: .14; } .dc-line { stroke: #007bff; stroke-width: 2.4; stroke-linejoin: round; } .dc-temp { stroke: #e67700; stroke-width: 1.6; stroke-dasharray: 5 4; } .dc-fast { stroke: #e03131; stroke-width: 3; stroke-linecap: round; }
+            .dc-stop { fill: #2b8a3e; fill-opacity: .18; stroke: #2b8a3e; stroke-opacity: .6; stroke-dasharray: 3 2; } .dc-stoplbl { font-family: var(--mono); font-size: 11px; font-weight: 700; fill: #2b8a3e; } .dc-cur { stroke: #e8590c; stroke-width: 1.6; } .dc-curdot { fill: #e8590c; stroke: #fff; stroke-width: 2; }
+            .dc-ctrl { display: flex; align-items: center; gap: 10px; margin-top: 8px; } .dc-spd { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--bd-dee2e6); border-radius: 10px; background: var(--bg-f1f3f5); } .dc-sp { min-width: 38px; min-height: 34px; border: 0; border-radius: 7px; background: transparent; font-family: var(--mono); font-size: 13px; color: var(--tx-6c757d); padding: 0; } .dc-sp.on { background: var(--bg-fff); color: var(--tx-212529); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+            .dc-slide { flex: 1; min-width: 50px; width: auto; min-height: 0; accent-color: #e8590c; } .dc-time { font-size: 13px; white-space: nowrap; }
+            .dc-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; } .dc-fact { background: var(--bg-f8f9fa); border: 1px solid var(--bd-e9ecef); border-radius: 12px; padding: 12px; } .dc-fv { font-size: 16px; font-weight: 700; margin-top: 6px; } .dc-fn { font-size: 12px; margin-top: 2px; }
+            .dc-kv { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; border-top: 1px solid var(--bd-e9ecef); font-size: 14px; } .dc-kv span:first-child { color: var(--tx-6c757d); } .dc-kv span:last-child { text-align: right; } .dc-gear h2 { margin-bottom: 8px; } .dc-gear .loc1 { margin-bottom: 4px; } .dc-gear details.tech { margin-top: 6px; }
+            .dc-nh { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; } .dc-chip { border: 1px solid var(--bd-ced4da); border-radius: 999px; padding: 4px 12px; font-size: 13px; background: none; color: var(--tx-6c757d); min-height: 32px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .dc-note { white-space: pre-wrap; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; } .dc-note0 { font-size: 14px; line-height: 1.5; } .dc-edit { display: flex; gap: 8px; margin: 8px 0; } #diveView textarea.fld { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 9px 10px; border: 1px solid var(--bd-ced4da); border-radius: 8px; background: var(--bg-fff); color: var(--tx-212529); resize: vertical; } #dcNoteEdit { flex-direction: column; } .dc-edit-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .dc-count { font-size: 12px; }
+            .dc-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap; } .dc-del { display: inline-flex; align-items: center; gap: 6px; width: auto; height: auto; min-height: 44px; margin: 0; padding: 0 8px; opacity: 1; } .dc-del span { font-size: 14px; text-decoration: underline; }
+            #diveView .del-row { margin: 12px 0 0; }
+            @media (max-width: 1023px) { .dc-figs { grid-template-columns: 1fr 1fr; gap: 10px; } .dc-fig .dc-v { font-size: 24px; } .dc-grid { grid-template-columns: minmax(0, 1fr); } .dc-facts { grid-template-columns: 1fr 1fr; } .dc-title h1 { font-size: 26px; } }
             /* ---------- Trips ---------- */
             .ti-trips { --ti: url(/auth/icon-trips.png); }
             .menu-btn { display: none; position: absolute; left: 0; top: 0; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 12px; background: var(--bg-e9ecef); color: var(--tx-212529); align-items: center; justify-content: center; z-index: 2; }
@@ -1050,6 +1077,8 @@
             <div id="diveList"></div>
         </div>
 
+        <div id="diveView" style="display:none"></div>
+
         <div id="importView" style="display:none">
             <div id="impIntro" class="card muted" style="margin-bottom:12px">Bring dives into Dive Manager. Pick the dive computer and download or import its dives; they appear in the <a href="#" id="impToLog">Dive log</a>, one list for all your computers with duplicates left out.</div>
             <div id="srcEmpty" class="card" style="display:none">
@@ -1490,6 +1519,7 @@
         <script src="dive-protocol.js"></script>
         <script src="dive-utils.js"></script>
         <script src="dive-import.js"></script>
+        <script src="uddf-export.js"></script>
         <script src="garmin-fit.js"></script>
         <script src="bt-log.js"></script>
         <script src="shearwater.js"></script>
@@ -1557,9 +1587,9 @@
             let currentView = "summary";
             function showView(v) {
                 currentView = v;
-                for (const [name, nav] of [["summary", "navSummary"], ["device", "navDevice"], ["log", "navLog"], ["import", "navImport"], ["certs", "navCerts"], ["trips", "navTrips"], ["account", null]]) {
+                for (const [name, nav] of [["summary", "navSummary"], ["device", "navDevice"], ["log", "navLog"], ["import", "navImport"], ["certs", "navCerts"], ["trips", "navTrips"], ["dive", null], ["account", null]]) {
                     document.getElementById(name + "View").style.display = v === name ? "" : "none";
-                    if (nav) document.getElementById(nav).classList.toggle("active", v === name);
+                    if (nav) document.getElementById(nav).classList.toggle("active", (v === "dive" ? "log" : v) === name);       // the dive page belongs to the Dive log tab
                 }
                 document.getElementById("acctBtn").classList.toggle("active", v === "account");     // the account lives behind the avatar
                 if (v === "account") { Account.load(); AccountArea.show(); }
@@ -1567,7 +1597,7 @@
                 if (v === "trips") Trips.show();
                 closeMenu();
                 if (v === "import") Dives.render();
-                try { localStorage.setItem("view", v); } catch (e) {}
+                try { localStorage.setItem("view", v === "dive" ? "log" : v); } catch (e) {}
                 if (v === "log") { Dives.render().then(() => Dives.revealPrompt()); }
                 if (v === "summary") Dives.render().then(() => PlacesUI.shown());
             }

@@ -312,3 +312,23 @@ test("deleting dives: only your own, remembered by fingerprint so a sync, an imp
   assert.equal((await (await post(env, "/api/share/copy", { to: "me@example.com" }, { cookie: other })).json()).copied, 0, "I deleted that dive before: a copy does not bring it back");
   assert.ok(!(await get(me)).dives.some((d) => d.fingerprint === "ffffffffffff"));
 });
+
+test("dive notes and buddy: saved per dive, cleaned, validated, private to each user, returned by the API, and never copied when a log is shared", async () => {
+  const env = makeEnv(); const { cookie: me } = await googleSession(env); const { cookie: other } = await googleSession(env, { email: "other@example.com" });
+  const raw = (fp, startedAt) => ({ fingerprint: fp, headerHex: "00".repeat(36), profileHex: "ab".repeat(40), startedAt });
+  const notes = (cookie, items, extra = {}) => post(env, "/api/dives/notes", { items }, { cookie, ...extra }), get = async (cookie) => (await call(env, "/api/dives", { headers: { cookie } })).json();
+  await post(env, "/api/dives", { dives: [raw("aaaaaaaaaaaa", "2025-03-14T09:00:00"), raw("bbbbbbbbbbbb", "2025-03-15T09:00:00")] }, { cookie: me }); await post(env, "/api/dives", { dives: [raw("aaaaaaaaaaaa", "2025-03-14T09:00:00")] }, { cookie: other });
+  assert.equal((await call(env, "/api/dives/notes", { method: "POST", body: "{}" })).status, 401, "signed out");
+  assert.equal((await get(me)).dives[0].note, "", "no note yet"); assert.equal((await get(me)).dives[0].buddy, "");
+  const r = await notes(me, [{ fingerprint: "aaaaaaaaaaaa", note: "  Manta ray at the cleaning station.\r\nVisibility 20 m.  ", buddy: "  Sharon  " }]); assert.equal(r.status, 200); assert.equal((await r.json()).updated, 1);
+  const a = (await get(me)).dives.find((d) => d.fingerprint === "aaaaaaaaaaaa"); assert.equal(a.note, "Manta ray at the cleaning station.\nVisibility 20 m.", "tidied, line breaks kept"); assert.equal(a.buddy, "Sharon");
+  assert.equal((await get(other)).dives[0].note, "", "another person's dive with the same fingerprint is untouched");
+  assert.equal((await notes(me, [{ fingerprint: "aaaaaaaaaaaa", note: "", buddy: "" }])).status, 200); assert.equal((await get(me)).dives.find((d) => d.fingerprint === "aaaaaaaaaaaa").note, "", "clearing works");
+  for (const [name, items] of [["note too long", [{ fingerprint: "aaaaaaaaaaaa", note: "x".repeat(2001) }]], ["buddy too long", [{ fingerprint: "aaaaaaaaaaaa", buddy: "x".repeat(81) }]], ["not text", [{ fingerprint: "aaaaaaaaaaaa", note: 5 }]], ["bad fingerprint", [{ fingerprint: "zz", note: "a" }]], ["too many", Array.from({ length: 101 }, () => ({ fingerprint: "aaaaaaaaaaaa", note: "a" }))]]) assert.ok([400, 413].includes((await notes(me, items)).status), name);
+  assert.equal((await notes(me, [{ fingerprint: "aaaaaaaaaaaa", note: "a" }], { origin: "https://evil.example" })).status, 403, "cross-origin writes are refused"); assert.equal((await post(env, "/api/dives/notes", "nope", { cookie: me })).status, 400);
+  await notes(me, [{ fingerprint: "aaaaaaaaaaaa", note: "Private thought", buddy: "Sharon" }]);
+  // sharing a log copies the dive, not the note or the buddy
+  assert.equal((await (await post(env, "/api/share/copy", { to: "other@example.com" }, { cookie: me })).json()).copied, 1, "only the dive she did not have");
+  await post(env, "/api/dives", { dives: [raw("cccccccccccc", "2025-04-01T09:00:00")] }, { cookie: me }); await notes(me, [{ fingerprint: "cccccccccccc", note: "Secret", buddy: "Me" }]);
+  await post(env, "/api/share/copy", { to: "other@example.com" }, { cookie: me }); const copy = (await get(other)).dives.find((d) => d.fingerprint === "cccccccccccc"); assert.equal(copy.note, "", "the note is not copied"); assert.equal(copy.buddy, "");
+});

@@ -26,7 +26,7 @@ const Dives = (() => {
   const all = async () => (await allRaw()).filter((r) => !r.deleted);
   /** Remove the dives another person shared with you from this device too (the account's copies were deleted on the server). */
   async function forgetShared(from) { const gone = (await all()).filter((r) => r.sharedFrom === from); for (const r of gone) await tx("readwrite", (s) => s.delete(r.fingerprint)); return gone.length; }
-  const put = (rec) => tx("readwrite", (s) => s.put(rec));
+  const put = (rec) => tx("readwrite", (s) => s.put(rec)), get1 = (fp) => tx("readonly", (s) => s.get(fp));
 
   /** "name.surname@example.com" -> "Name": how a person is named next to a dive that was shared by them. */
   const whoIs = (email) => { const t = String(email || "").split("@")[0].split(/[._-]/)[0]; return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -35,7 +35,7 @@ const Dives = (() => {
     return { fingerprint: raw.fingerprint, deviceMac: deviceMac || raw.deviceMac || null,
       headerHex: raw.headerHex, profileHex: raw.profileHex, startedAt: d.startedAt, mode: d.mode,
       durationSec: d.durationSec, maxDepthM: +d.maxDepthM.toFixed(2), o2Percent: d.o2Percent,
-      uploaded: !!raw.uploaded, location: raw.location || undefined, sharedFrom: raw.sharedFrom || undefined };
+      uploaded: !!raw.uploaded, location: raw.location || undefined, sharedFrom: raw.sharedFrom || undefined, note: raw.note || undefined, buddy: raw.buddy || undefined };
   }
 
   // Imported dives (another computer's log read from a file) have no raw device bytes: they keep decoded values + depth samples.
@@ -45,7 +45,7 @@ const Dives = (() => {
     let x = {}; try { x = JSON.parse(d.extra || "{}"); } catch (e) {}
     return { fingerprint: d.fingerprint, device: d.device, startedAt: d.startedAt, mode: d.mode, durationSec: d.durationSec, maxDepthM: d.maxDepthM,
       o2Percent: d.o2Percent == null ? null : d.o2Percent, number: x.n == null ? null : x.n, minTempC: x.t == null ? null : x.t, intervalSec: x.iv || 10,
-      samples: Array.isArray(x.s) ? x.s : [], headerHex: "", profileHex: "", uploaded: true, location: d.location || undefined, sharedFrom: d.sharedFrom || undefined };
+      samples: Array.isArray(x.s) ? x.s : [], headerHex: "", profileHex: "", uploaded: true, location: d.location || undefined, sharedFrom: d.sharedFrom || undefined, note: d.note || undefined, buddy: d.buddy || undefined };
   }
   function toWire(r) {
     if (!isImported(r)) return r;
@@ -65,11 +65,12 @@ const Dives = (() => {
         const mine = local.get(d.fingerprint);
         if (mine && mine.deleted) continue;                                                  // deleted here: stays deleted even if the cloud still holds it for a moment
         if (!mine) await put(d.device && d.device !== "cosmiq" ? fromCloudImport(d) : { ...toRecord(d), uploaded: true });
-        else if (!mine.locDirty && (mine.location || "") !== (d.location || "")) await put({ ...mine, location: d.location || undefined });   // edited on another device
+        else if (!mine.locDirty && (mine.location || "") !== (d.location || "")) await put({ ...(await get1(d.fingerprint)), location: d.location || undefined });   // edited on another device
+        if (mine && !mine.noteDirty && ((mine.note || "") !== (d.note || "") || (mine.buddy || "") !== (d.buddy || ""))) await put({ ...(await get1(d.fingerprint)), note: d.note || undefined, buddy: d.buddy || undefined });   // a note edited on another device
       }
       cloudState = "ok";
     } catch (e) { cloudState = failState(e); }
-    await pushLocations();                                                            // retry edits that could not be sent earlier
+    await pushLocations(); await pushNotes();                                          // retry edits that could not be sent earlier
     await pushDeletes();
     render();
   }
@@ -133,6 +134,30 @@ const Dives = (() => {
   async function deleteDives(fps) {
     for (const fp of fps) await put({ fingerprint: fp, deleted: true, delSynced: false });
     await pushDeletes(); render();
+    return cloudState === "ok";
+  }
+  // ---------- a note and a buddy per dive (the dive page) ----------
+  async function pushNotes() {
+    const dirty = (await all()).filter((r) => r.noteDirty && r.uploaded);                  // a dive not yet in the cloud is uploaded first
+    if (!dirty.length) return 0;
+    try {
+      for (let i = 0; i < dirty.length; i += 100) {
+        const batch = dirty.slice(i, i + 100);
+        const r = await fetch("/api/dives/notes", { method: "POST", credentials: "same-origin", redirect: "error", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ items: batch.map((d) => ({ fingerprint: d.fingerprint, note: d.note || "", buddy: d.buddy || "" })) }) });
+        if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status });
+        for (const d of batch) await put({ ...(await get1(d.fingerprint)), noteDirty: false });
+      }
+      cloudState = "ok";
+    } catch (e) { cloudState = failState(e); }
+    return dirty.length;
+  }
+  /** Save the note and the buddy of a dive. The record shown and the copies hidden behind it (the same dive on another computer) all get them. Returns true when the cloud has them too. */
+  async function setNote(fp, note, buddy) {
+    const recs = await all(), { extras } = U.duplicateGroups(recs), group = new Set([fp, ...(extras.get(fp) || []).map((h) => h.fingerprint)]);
+    const n = String(note || "").replace(/\r\n?/g, "\n").trim().slice(0, 2000), b = String(buddy || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    for (const r of recs) if (group.has(r.fingerprint)) await put({ ...r, note: n || undefined, buddy: b || undefined, noteDirty: true });
+    await pushNotes(); await render();
     return cloudState === "ok";
   }
   async function cloudPush() {
@@ -590,8 +615,27 @@ const Dives = (() => {
   function pickDevice(id) { selDevice = id; try { localStorage.setItem(DEV_KEY, id); } catch (e) {} const m = $("impMsg"); if (m) m.textContent = ""; const g = $("impGoLog"); if (g) g.style.display = "none"; render(); }
 
   let renderPending = false, wired = false;
+  /** The small red bin and its confirmation, in the Dive log rows and on the dive page: asks before deleting, the dive is gone for good. Returns true when the click was for it. */
+  async function deleteClick(e) {
+    const dtrash = e.target.closest(".del-trash");
+    if (dtrash) {
+      e.preventDefault(); const det = dtrash.closest(".dive") || dtrash.closest("#diveView"), row = det.querySelector(".del-row"), n = row.dataset.fps.split(",").length - 1;
+      row.innerHTML = `<div class="del-confirm" role="alertdialog" aria-label="Confirm delete"><b>Delete dive${row.dataset.num ? " " + esc(row.dataset.num) : ""}?</b>` +
+        `<p>${esc(row.dataset.what)}</p><p>${n ? `The cop${n === 1 ? "y" : "ies"} of this dive from another computer (${esc(row.dataset.copies)}) ${n === 1 ? "is" : "are"} deleted too. ` : ""}This cannot be undone, and the dive will not come back when you sync or import again. Copies on other people's accounts are not touched.</p>` +
+        `<div class="row" style="margin:0"><button class="btn-set del-yes" type="button">Delete dive</button><button class="btn-set del-no" type="button" style="background:var(--bg-6c757d)">Keep it</button></div></div>`;
+      row.scrollIntoView({ block: "nearest" }); row.querySelector(".del-no").focus(); return true;
+    }
+    if (e.target.closest(".del-no")) { e.target.closest(".del-row").innerHTML = ""; return true; }
+    const dyes = e.target.closest(".del-yes");
+    if (dyes) {
+      const row = dyes.closest(".del-row"), fps = row.dataset.fps.split(","); dyes.disabled = true;
+      const ok = await deleteDives(fps); say(ok ? (fps.length === 1 ? "Dive deleted" : `Dive deleted (and ${fps.length - 1} cop${fps.length === 2 ? "y" : "ies"} from other computers)`) : "Dive deleted on this device; it will be removed from your account when the connection is back", ok ? "ok" : "warn");
+      if (pageOpen()) closeDive(); return true;
+    }
+    return false;
+  }
   function wireList(list) {
-    if (wired) return; wired = true;
+    if (wired) return; wired = true; wireDivePage();
     $("devTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-dev]"); if (b) pickDevice(b.dataset.dev); });
     document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest(".togo-import, #impToLog"); if (!a) return; e.preventDefault(); window.showView(a.id === "impToLog" ? "log" : "import"); });
     $("impGoLogBtn").addEventListener("click", () => window.showView("log"));
@@ -619,20 +663,8 @@ const Dives = (() => {
         span.innerHTML = `<input list="locList" maxlength="60" autocomplete="off" placeholder="e.g. Komodo" value="${esc(cur)}" aria-label="Location for ${esc(date)}"><button class="btn-set dh-save" type="button" data-date="${esc(date)}">Save</button><button class="btn-set dh-cancel" type="button" style="background:var(--bg-6c757d)" aria-label="Cancel">\u2715</button>`;
         head.replaceWith(span); span.querySelector("input").focus(); return;
       }
-      const dtrash = e.target.closest(".del-trash");
-      if (dtrash) {                                                              // the small red bin on a dive: asks before deleting, the dive is gone for good
-        e.preventDefault(); const det = dtrash.closest("details.dive"), row = det.querySelector(".del-row"), n = row.dataset.fps.split(",").length - 1; det.open = true;
-        row.innerHTML = `<div class="del-confirm" role="alertdialog" aria-label="Confirm delete"><b>Delete dive${row.dataset.num ? " " + esc(row.dataset.num) : ""}?</b>` +
-          `<p>${esc(row.dataset.what)}</p><p>${n ? `The cop${n === 1 ? "y" : "ies"} of this dive from another computer (${esc(row.dataset.copies)}) ${n === 1 ? "is" : "are"} deleted too. ` : ""}This cannot be undone, and the dive will not come back when you sync or import again. Copies on other people's accounts are not touched.</p>` +
-          `<div class="row" style="margin:0"><button class="btn-set del-yes" type="button">Delete dive</button><button class="btn-set del-no" type="button" style="background:var(--bg-6c757d)">Keep it</button></div></div>`;
-        row.scrollIntoView({ block: "nearest" }); row.querySelector(".del-no").focus(); return;
-      }
-      if (e.target.closest(".del-no")) { e.target.closest(".del-row").innerHTML = ""; return; }
-      const dyes = e.target.closest(".del-yes");
-      if (dyes) {
-        const row = dyes.closest(".del-row"), fps = row.dataset.fps.split(","); dyes.disabled = true;
-        const ok = await deleteDives(fps); say(ok ? (fps.length === 1 ? "Dive deleted" : `Dive deleted (and ${fps.length - 1} cop${fps.length === 2 ? "y" : "ies"} from other computers)`) : "Dive deleted on this device; it will be removed from your account when the connection is back", ok ? "ok" : "warn"); return;
-      }
+      const dopen = e.target.closest(".dive-open"); if (dopen) { openDive(dopen.closest(".dive").dataset.fp); return; }
+      if (await deleteClick(e)) return;
       const mset = e.target.closest(".mh-set");
       if (mset) {                                                                // bulk: one place for every dive of the month
         await fillSuggestions();
@@ -694,22 +726,22 @@ const Dives = (() => {
     for (const r of recs) if (reconciled[r.fingerprint]) resolved[r.fingerprint] = reconciled[r.fingerprint];
     const asc = recs.slice().reverse(), gapBefore = new Map();
     asc.forEach((r, i) => { if (i) gapBefore.set(r.fingerprint, (asMs(r.startedAt) - (asMs(asc[i - 1].startedAt) + asc[i - 1].durationSec * 1000)) / 60000); });
+    ctx = { recs, resolved, numbers, gapBefore, extras, everything };
 
     const byYear = new Map();
     for (const r of recs) { const y = r.startedAt.slice(0, 4); if (!byYear.has(y)) byYear.set(y, []); byYear.get(y).push(r); }
     const years = [...byYear.keys()];                                                // newest first
     const openNow = list.querySelector("details.year") ? new Set([...list.querySelectorAll("details.year[open]")].map((e) => e.dataset.year)) : null;
-    const openDives = new Set([...list.querySelectorAll("details.dive[open]")].map((e) => e.dataset.fp));
     const saved = loadYears(), open = openNow || new Set(saved || [years[0]]);
     const openMonthsNow = list.querySelector("details.mbox") ? new Set([...list.querySelectorAll("details.mbox[open]")].map((e) => e.dataset.month)) : null, savedMonths = loadOpen(MONTHS_KEY), openMonths = openMonthsNow || new Set(savedMonths || [recs[0].startedAt.slice(0, 7)]);   // the newest month starts open
 
     const rowHtml = (r) => {
       const st = resolved[r.fingerprint].status, num = numbers.get(r.fingerprint);
-      return `<details class="dive" data-fp="${esc(r.fingerprint)}"><summary>
+      return `<div class="dive" data-fp="${esc(r.fingerprint)}"><button class="dive-open" type="button" aria-label="Open dive ${esc(num)}">
         ${numBox(num)}<span class="dive-date">${esc(fmtDate(r.startedAt).slice(11))}</span>
         <span class="dive-mode m-${esc(r.mode)}">${esc(r.mode)}</span>${chip(r)}${BADGE[st] ? `<span class="badge">${BADGE[st]}</span>` : ""}${alsoOn(r)}
-        <span class="dive-meta">${r.maxDepthM.toFixed(1)} m \u00b7 ${fmtDur(r.durationSec)}${r.uploaded ? "" : " \u00b7 \u23f3"}</span><button class="del-trash" type="button" aria-label="Delete this dive" title="Delete this dive">${TRASH}</button></summary>
-        <div class="dive-body"></div><div class="del-row" data-fps="${esc([r.fingerprint, ...(extras.get(r.fingerprint) || []).map((x) => x.fingerprint)].join(","))}" data-what="${esc(`${fmtDate(r.startedAt)} \u00b7 ${r.maxDepthM.toFixed(1)} m \u00b7 ${fmtDur(r.durationSec)}`)}" data-num="${esc(num == null ? "" : num)}" data-copies="${esc([...new Set((extras.get(r.fingerprint) || []).map((x) => (U.DEVICES.find((d) => d.id === U.deviceOf(x)) || { short: U.deviceOf(x) }).short))].join(", "))}"></div></details>`;
+        <span class="dive-meta">${r.maxDepthM.toFixed(1)} m \u00b7 ${fmtDur(r.durationSec)}${r.uploaded ? "" : " \u00b7 \u23f3"}</span></button><button class="del-trash" type="button" aria-label="Delete this dive" title="Delete this dive">${TRASH}</button>
+        <div class="del-row" data-fps="${esc([r.fingerprint, ...(extras.get(r.fingerprint) || []).map((x) => x.fingerprint)].join(","))}" data-what="${esc(`${fmtDate(r.startedAt)} \u00b7 ${r.maxDepthM.toFixed(1)} m \u00b7 ${fmtDur(r.durationSec)}`)}" data-num="${esc(num == null ? "" : num)}" data-copies="${esc([...new Set((extras.get(r.fingerprint) || []).map((x) => (U.DEVICES.find((d) => d.id === U.deviceOf(x)) || { short: U.deviceOf(x) }).short))].join(", "))}"></div></div>`;
     };
     let html = "";    for (const y of years) {
       const g = byYear.get(y), secs = g.reduce((a, r) => a + r.durationSec, 0), deepest = Math.max(...g.map((r) => r.maxDepthM));
@@ -732,13 +764,7 @@ const Dives = (() => {
     list.querySelectorAll("details.mbox").forEach((el) => el.addEventListener("toggle", () => {
       try { localStorage.setItem(MONTHS_KEY, JSON.stringify([...list.querySelectorAll("details.mbox[open]")].map((e) => e.dataset.month))); } catch (e) {}
     }));
-    list.querySelectorAll("details.dive").forEach((el) => el.addEventListener("toggle", async () => {
-      if (!el.open || el.dataset.done) return;
-      const rec = recs.find((r) => r.fingerprint === el.dataset.fp);
-      try { el.querySelector(".dive-body").innerHTML = detail(rec, resolved[rec.fingerprint], gapBefore.get(rec.fingerprint) ?? null, numbers.get(rec.fingerprint)); el.dataset.done = 1; }
-      catch (e) { el.querySelector(".dive-body").textContent = "Cannot parse this dive: " + e.message; }
-    }));
-    list.querySelectorAll("details.dive").forEach((el) => { if (openDives.has(el.dataset.fp)) el.open = true; });     // keep what you had open
+    refreshPage();
   }
 
   async function exportBackup() {
@@ -768,5 +794,150 @@ const Dives = (() => {
     a.download = `cosmiq-diagnostics-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
-  return { claimDevice, forgetShared, syncFromDevice, syncPeregrine, probeShearwater, importFiles, deleteDives, render, revealPrompt, setLocations, cloudPull, cloudPush, exportBackup, all, copyDiagnostics, downloadDiagnostics };
+  // ---------- the dive page: one dive in full (figures, an interactive depth profile with replay, facts, gear, notes, export) ----------
+  let ctx = null, currentDive = null, scrollBefore = 0, pageSt = null;
+  const pageOpen = () => !!currentDive && $("diveView") && $("diveView").style.display !== "none";
+  const longDate = (iso) => { const [y, m, d] = iso.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); };
+  const mmss = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+  const FAST_ASCENT = 9;                                                                   // m/min: faster than this is drawn red
+  /** The samples, sample interval and notes about one dive, from the device bytes (Cosmiq+) or from the file it was imported from. */
+  function diveSource(rec, res) {
+    if (isImported(rec)) { const sm = (rec.samples || []).map(([t, depthM, tempC]) => ({ t, depthM, tempC })); return { samples: sm, iv: rec.intervalSec || 10, missing: 0, status: sm.length ? "ok" : "empty", number: rec.number, surfaceMbar: null }; }
+    let d = null; try { d = P.parseDive(P.fromHex(rec.headerHex), P.fromHex(res.profileHex)); } catch (e) { d = null; }
+    const usable = d && (res.status === "ok" || res.status === "truncated");
+    return { samples: usable ? d.samples : [], iv: d ? d.sampleIntervalSec : 10, missing: usable && res.status === "truncated" ? res.missing : 0, status: res.status, number: d ? d.number : null, surfaceMbar: d ? d.atmosphericMbar : null };
+  }
+  function diveHtml(rec, i) {
+    const res = ctx.resolved[rec.fingerprint] || { status: "ok" }, num = ctx.numbers.get(rec.fingerprint), src = diveSource(rec, res), free = rec.mode === "freedive";
+    const older = ctx.recs[i + 1], newer = ctx.recs[i - 1], facts = !free && src.samples.length ? U.profileFacts(src.samples, { intervalSec: src.iv, o2Percent: rec.o2Percent }) : null;
+    const temps = src.samples.map((x) => x.tempC).filter((x) => x != null), t0 = rec.startedAt.slice(11, 16), endMin = (+t0.slice(0, 2)) * 60 + (+t0.slice(3)) + Math.round(rec.durationSec / 60), end = `${String(Math.floor(endMin / 60) % 24).padStart(2, "0")}:${String(endMin % 60).padStart(2, "0")}`;
+    const gas = free ? ["Freedive", "no gas"] : rec.o2Percent == null ? ["\u2013", "gas not recorded"] : [rec.o2Percent === 21 ? "Air" : "EAN" + rec.o2Percent, `${rec.o2Percent}% O\u2082` + (facts && facts.ppo2AtMax != null ? ` \u00b7 PPO\u2082 ${facts.ppo2AtMax.toFixed(2)} at max` : "")];
+    const dev = U.deviceOf(rec), place = rec.location ? (window.Places && window.Places.get(rec.location)) : null;
+    const fig = (label, v, unit, sub) => `<div class="dc-fig card"><div class="cap">${label}</div><div class="dc-v">${v}${unit ? `<small>${unit}</small>` : ""}</div><div class="dc-s">${sub}</div></div>`;
+    const ser = (s, on, dot, label) => `<button class="dc-ser${on ? " on" : ""}" type="button" data-s="${s}" aria-pressed="${on}">${dot ? `<span class="dc-dot" style="background:${dot}"></span>` : ""}${label}</button>`;
+    const fact = (label, v, n) => `<div class="dc-fact"><div class="cap">${label}</div><div class="dc-fv">${v}</div><div class="muted dc-fn">${n}</div></div>`;
+    const kv = (k, v) => `<div class="dc-kv"><span>${k}</span><span>${v}</span></div>`;
+    const status = STATUS_TEXT[src.status] ? STATUS_TEXT[src.status](src.missing, src.iv) : "";
+    const profile = src.samples.length > 1 ? `<div class="dc-head"><h2>Dive profile</h2><div class="dc-sers" role="group" aria-label="Show in the chart">${ser("depth", true, "#007bff", "Depth")}${temps.length ? ser("temp", true, "#e67700", "Temp") : ""}<button class="dc-ser" type="button" disabled title="The no-deco limit is not stored in the log">NDL</button>${ser("asc", false, "", "Ascent")}</div></div>
+      <div id="dcRead" class="dc-read mono" aria-live="off"></div><div id="dcChart" class="dc-chart"></div>
+      <div class="dc-ctrl"><button id="dcPlay" class="btn sq" type="button" aria-label="Play the dive replay">${'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z" fill="currentColor"/></svg>'}</button>
+        <div class="dc-spd" role="group" aria-label="Replay speed (minutes of the dive per second)"><button class="dc-sp on" type="button" data-sp="1">1x</button><button class="dc-sp" type="button" data-sp="4">4x</button><button class="dc-sp" type="button" data-sp="8">8x</button></div>
+        <input id="dcSlide" class="dc-slide" type="range" min="0" max="${src.samples.length - 1}" step="1" value="0" aria-label="Position in the dive"><span id="dcTime" class="mono dc-time"></span></div>
+      ${status ? `<p class="note">${esc(status)}</p>` : ""}
+      ${facts ? `<div class="dc-facts">${fact("Below 30 m", facts.below30 ? `\u2248 ${Math.max(1, Math.round(facts.below30.seconds / 60))} min` : "\u2013", facts.below30 ? `from ${mmss(facts.below30.from)} to ${mmss(facts.below30.to)}` : "not below 30 m")}${fact("Descent", facts.descent ? `${Math.round(facts.descent.toM)} m in ${mmss(facts.descent.seconds).replace(/^0/, "")}` : "\u2013", facts.descent ? `\u2248 ${Math.round(facts.descent.rateMPerMin)} m/min average` : "")}${fact("Max ascent", facts.maxAscent ? `\u2248 ${facts.maxAscent.rateMPerMin.toFixed(1)} m/min` : "\u2013", "30 s average")}${fact("Safety stop", facts.safetyStop ? `\u2248 ${Math.max(1, Math.round(facts.safetyStop.seconds / 60))} min` : "none seen", facts.safetyStop ? `at ${Math.round(facts.safetyStop.minM)}\u2013${Math.round(facts.safetyStop.maxM)} m` : "between 3 and 7 m")}</div>` : ""}`
+      : `<div class="dc-head"><h2>Dive profile</h2></div>${status ? `<p class="note">${esc(status)}</p>` : `<p class="muted">No depth profile for this dive.</p>`}`;
+    const gear = `<h2>Gear &amp; conditions</h2>${locEditor(rec)}${kv("Computer", esc(deviceName(dev)) + (rec.sharedFrom ? ` \u00b7 from ${esc(whoIs(rec.sharedFrom))}` : ""))}${kv("Sample interval", `${src.iv} s \u00b7 ${src.status === "ok" ? "profile complete" : src.status === "truncated" ? "profile partial" : src.status === "overwritten" ? "summary only" : "no profile"}`)}${kv("Water temp", temps.length || rec.minTempC != null ? `${(rec.minTempC != null ? rec.minTempC : Math.min(...temps)).toFixed(1)} \u00b0C min` : "\u2013")}${kv("Position", place ? `<span class="mono">${Math.abs(place.lat).toFixed(4)}\u00b0 ${place.lat < 0 ? "S" : "N"} \u00b7 ${Math.abs(place.lon).toFixed(4)}\u00b0 ${place.lon < 0 ? "W" : "E"}</span>` : "not on the map")}${kv("Since last dive", ctx.gapBefore.get(rec.fingerprint) == null ? "\u2013" : fmtGap(ctx.gapBefore.get(rec.fingerprint)))}${src.number != null ? kv("Computer's dive number", esc(src.number)) : ""}${src.surfaceMbar != null ? kv("Surface pressure", `${src.surfaceMbar} mbar`) : ""}${!isImported(rec) ? techDetails(rec, res) : ""}`;
+    const notes = `<div class="dc-nh"><h2>Dive notes</h2><button id="dcBuddyBtn" class="dc-chip" type="button">Buddy: ${rec.buddy ? esc(rec.buddy) : "not set"}</button></div>
+      <div id="dcBuddyEdit" class="dc-edit" style="display:none"><input id="dcBuddyIn" class="fld" maxlength="80" autocomplete="off" placeholder="Who you dived with" value="${esc(rec.buddy || "")}" aria-label="Buddy"><button id="dcBuddySave" class="btn-set" type="button">Save</button></div>
+      ${rec.note ? `<div id="dcNoteText" class="dc-note">${esc(rec.note)}</div>` : `<div id="dcNoteText" class="muted dc-note0">No notes for this dive yet. Add what you saw, who you dived with and how the conditions were.</div>`}
+      <div id="dcNoteEdit" class="dc-edit" style="display:none"><textarea id="dcNoteIn" class="fld" rows="5" maxlength="2000" placeholder="What you saw, the conditions\u2026" aria-label="Dive note">${esc(rec.note || "")}</textarea><div class="dc-edit-row"><span class="muted dc-count" id="dcNoteCount"></span><span><button id="dcNoteCancel" class="btn-set alt" type="button">Cancel</button> <button id="dcNoteSave" class="btn-set" type="button">Save note</button></span></div></div>
+      <button id="dcNoteBtn" class="btn" type="button" style="width:100%;margin-top:12px;justify-content:center">${rec.note ? "Edit note" : "+ Add note"}</button>`;
+    const delRow = `<div class="del-row" data-fps="${esc([rec.fingerprint, ...(ctx.extras.get(rec.fingerprint) || []).map((x) => x.fingerprint)].join(","))}" data-what="${esc(`${fmtDate(rec.startedAt)} \u00b7 ${rec.maxDepthM.toFixed(1)} m \u00b7 ${fmtDur(rec.durationSec)}`)}" data-num="${esc(num == null ? "" : num)}" data-copies="${esc([...new Set((ctx.extras.get(rec.fingerprint) || []).map((x) => (U.DEVICES.find((d) => d.id === U.deviceOf(x)) || { short: U.deviceOf(x) }).short))].join(", "))}"></div>`;
+    return `<div class="dc-top"><button id="dcBack" class="linkbtn dc-back" type="button">${'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'}Dive log</button><div class="dc-nav"><button class="btn sq dc-step" type="button" data-fp="${older ? esc(older.fingerprint) : ""}" ${older ? "" : "disabled"} aria-label="Previous dive${older ? ", number " + esc(ctx.numbers.get(older.fingerprint)) : ""}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="btn sq dc-step" type="button" data-fp="${newer ? esc(newer.fingerprint) : ""}" ${newer ? "" : "disabled"} aria-label="Next dive${newer ? ", number " + esc(ctx.numbers.get(newer.fingerprint)) : ""}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+      <div class="dc-title"><div class="cap mono">Dive log / #${esc(num)}</div><h1>${rec.location ? esc(rec.location) : `Dive ${esc(num)}`}</h1><div class="dc-meta mono">${esc(longDate(rec.startedAt))} \u00b7 ${t0}${free ? " \u00b7 freedive" : rec.o2Percent != null ? ` \u00b7 ${rec.o2Percent === 21 ? "air" : "EAN" + rec.o2Percent} ${rec.o2Percent}% O\u2082` : ""} \u00b7 ${esc(deviceName(dev))}</div></div>
+      <section class="dc-figs" aria-label="Dive figures">${fig("Max depth", rec.maxDepthM.toFixed(1), " m", facts && facts.avgDepthM ? `avg \u2248 ${Math.round(facts.avgDepthM)} m` : "&nbsp;")}${fig("Dive time", rec.durationSec >= 120 ? Math.round(rec.durationSec / 60) : rec.durationSec, rec.durationSec >= 120 ? " min" : " s", `${t0} \u2013 ${end}`)}${fig("Gas mix", gas[0], "", gas[1])}${fig("Min temp", rec.minTempC != null ? rec.minTempC.toFixed(1) : "\u2013", rec.minTempC != null ? " \u00b0C" : "", temps.length > 1 ? (Math.max(...temps) - Math.min(...temps) < 0.6 ? "flat all dive" : `${Math.max(...temps).toFixed(1)} \u00b0C max`) : "&nbsp;")}</section>
+      <div class="dc-grid"><section class="card dc-profile" aria-label="Dive profile">${profile}</section><div class="dc-side"><section class="card dc-gear" aria-label="Gear and conditions">${gear}</section><section class="card dc-notes" aria-label="Dive notes">${notes}</section></div></div>
+      <div class="dc-actions"><button id="dcExport" class="btn pri" type="button">Export UDDF</button><button class="del-trash dc-del" type="button" aria-label="Delete this dive" title="Delete this dive">${TRASH}<span>Delete dive</span></button></div>${delRow}`;
+  }
+  /** Redraw the dive page after the data changed, unless someone is typing or the replay is running. */
+  function refreshPage() { if (!pageOpen()) return; const ae = document.activeElement; if ((ae && $("diveView").contains(ae) && /INPUT|TEXTAREA/.test(ae.tagName)) || (pageSt && pageSt.playing)) return; renderDivePage(); }
+  function renderDivePage() {
+    const el = $("diveView"); if (!el || !ctx || !currentDive) return;
+    const i = ctx.recs.findIndex((r) => r.fingerprint === currentDive); if (i < 0) { closeDive(); return; }
+    stopReplay(); const rec = ctx.recs[i], src = diveSource(rec, ctx.resolved[rec.fingerprint] || { status: "ok" });
+    el.innerHTML = diveHtml(rec, i); el.dataset.fp = rec.fingerprint;
+    if (src.samples.length > 1) startChart(rec, src);
+  }
+  function openDive(fp) {
+    if (!ctx) return; const wasOpen = pageOpen(); if (!wasOpen) scrollBefore = window.scrollY;
+    currentDive = fp; window.showView("dive"); renderDivePage(); window.scrollTo({ top: 0 });
+    try { if (!wasOpen) history.pushState({ dive: fp }, ""); else history.replaceState({ dive: fp }, ""); } catch (e) { /* history is a convenience */ }
+  }
+  function closeDive(fromHistory) {
+    stopReplay(); currentDive = null; window.showView("log");
+    if (!fromHistory) { try { if (history.state && history.state.dive) history.back(); } catch (e) { /* ignore */ } }
+    setTimeout(() => window.scrollTo({ top: scrollBefore }), 30);
+  }
+  window.addEventListener("popstate", () => { if (pageOpen()) closeDive(true); });
+
+  // the chart: depth (and temperature) against time; touch or hover to read a moment, or play it back
+  function stopReplay() { if (pageSt && pageSt.raf) { cancelAnimationFrame(pageSt.raf); pageSt.raf = 0; } if (pageSt) pageSt.playing = false; const b = $("dcPlay"); if (b) { b.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z" fill="currentColor"/></svg>'; b.setAttribute("aria-label", "Play the dive replay"); } }
+  function startChart(rec, src) {
+    const s = src.samples, rates = U.ascentRates(s), maxD = Math.max(...s.map((x) => x.depthM)), deepestI = s.findIndex((x) => x.depthM === maxD);
+    const keep = pageSt && pageSt.rec.fingerprint === rec.fingerprint ? pageSt : null;                      // the same dive redrawn: keep what you had chosen
+    pageSt = { rec, src, rates, series: keep ? keep.series : { depth: true, temp: true, asc: false }, cursor: keep && keep.cursor < s.length ? keep.cursor : deepestI, speed: keep ? keep.speed : 1, playing: false, raf: 0, facts: rec.mode === "freedive" ? null : U.profileFacts(s, { intervalSec: src.iv, o2Percent: rec.o2Percent }) };
+    for (const b of document.querySelectorAll("#diveView .dc-sp")) b.classList.toggle("on", +b.dataset.sp === pageSt.speed); for (const b of document.querySelectorAll("#diveView .dc-ser[data-s]")) { b.classList.toggle("on", pageSt.series[b.dataset.s]); b.setAttribute("aria-pressed", String(pageSt.series[b.dataset.s])); }
+    drawChart(); setCursor(pageSt.cursor);
+  }
+  function drawChart() {
+    const st = pageSt, host = $("dcChart"); if (!st || !host) return; const s = st.src.samples, iv = st.src.iv, W = Math.max(300, Math.round(host.clientWidth || 600)), H = W < 520 ? 300 : 400;
+    const L = 40, R = 38, T = 12, B = 22, pw = W - L - R, ph = H - T - B, lastT = s[s.length - 1].t, maxT = lastT + st.src.missing * iv, deepest = Math.max(1, ...s.map((x) => x.depthM)), ax = U.niceAxis(deepest, 5), tk = U.timeTicks(maxT);
+    const X = (t) => L + (t / maxT) * pw, Y = (m) => T + (Math.max(0, m) / ax.max) * ph, temps = s.map((x) => x.tempC).filter((x) => x != null), hasT = st.series.temp && temps.length;
+    const tLo = hasT ? Math.min(...temps) - 0.5 : 0, tHi = hasT ? Math.max(...temps) + 0.5 : 1, TY = (c) => T + ((tHi - c) / (tHi - tLo)) * ph * 0.4;
+    let g = "";
+    for (let m = 0; m <= ax.max + 1e-9; m += ax.step) g += `<line x1="${L}" y1="${Y(m).toFixed(1)}" x2="${W - R}" y2="${Y(m).toFixed(1)}" class="${m === 0 ? "dc-axis" : "dc-gl"}"/><text x="${L - 6}" y="${(Y(m) + 4).toFixed(1)}" class="dc-lbl" text-anchor="end">${m}${m === 0 ? " m" : ""}</text>`;
+    for (const t of tk.ticks) g += `<line x1="${X(t).toFixed(1)}" y1="${T}" x2="${X(t).toFixed(1)}" y2="${T + ph}" class="dc-gl"/><text x="${X(t).toFixed(1)}" y="${H - 6}" class="dc-lbl" text-anchor="middle">${Math.round(t / 60)}</text>`;
+    g += `<text x="${L}" y="${H - 6}" class="dc-lbl" text-anchor="middle">0</text><text x="${W - R}" y="${H - 6}" class="dc-lbl" text-anchor="end">${fmtDur(maxT)}</text>`;
+    if (st.src.missing) g += `<rect x="${X(lastT).toFixed(1)}" y="${T}" width="${(X(maxT) - X(lastT)).toFixed(1)}" height="${ph}" class="dc-gap"/><text x="${((X(lastT) + X(maxT)) / 2).toFixed(1)}" y="${T + ph / 2}" class="dc-lbl" text-anchor="middle">not recovered</text>`;
+    const stop = st.facts && st.facts.safetyStop; if (stop) g += `<rect x="${X(stop.from).toFixed(1)}" y="${Y(Math.max(0, stop.minM - 0.7)).toFixed(1)}" width="${Math.max(2, X(stop.to) - X(stop.from)).toFixed(1)}" height="${(Y(stop.maxM + 0.7) - Y(Math.max(0, stop.minM - 0.7))).toFixed(1)}" rx="3" class="dc-stop"/><text x="${((X(stop.from) + X(stop.to)) / 2).toFixed(1)}" y="${(Y(Math.max(0, stop.minM - 0.7)) - 5).toFixed(1)}" class="dc-stoplbl" text-anchor="middle">STOP \u2248${Math.max(1, Math.round(stop.seconds / 60))} MIN</text>`;
+    const pts = [[0, 0], ...s.map((x) => [x.t, x.depthM])].map(([t, m]) => `${X(t).toFixed(1)},${Y(m).toFixed(1)}`).join(" ");
+    if (hasT) { g += `<polyline class="dc-temp" fill="none" points="${s.filter((x) => x.tempC != null).map((x) => `${X(x.t).toFixed(1)},${TY(x.tempC).toFixed(1)}`).join(" ")}"/><text x="${W - R + 4}" y="${(TY(tHi - 0.5) + 4).toFixed(1)}" class="dc-lbl dc-tl">${(tHi - 0.5).toFixed(0)}\u00b0C</text>`; }
+    if (st.series.depth) { g += `<polygon class="dc-area" points="${pts} ${X(lastT).toFixed(1)},${Y(0).toFixed(1)}"/><polyline class="dc-line" fill="none" points="${pts}"/>`;
+      if (st.series.asc) { let seg = []; const flush = () => { if (seg.length > 1) g += `<polyline class="dc-fast" fill="none" points="${seg.join(" ")}"/>`; seg = []; }; s.forEach((x, i) => { if (st.rates[i] > FAST_ASCENT) seg.push(`${X(x.t).toFixed(1)},${Y(x.depthM).toFixed(1)}`); else flush(); }); flush(); } }
+    g += `<line id="dcCurL" class="dc-cur" x1="0" y1="${T}" x2="0" y2="${T + ph}"/><circle id="dcCurD" class="dc-curdot" r="6" cx="0" cy="0"/>`;
+    host.innerHTML = `<svg class="dc-svg" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Depth profile, gridlines every ${ax.step} m and ${Math.round(tk.step / 60)} min. Move over it, or use the arrow keys, to read a moment of the dive.">${g}<rect class="dc-hit" x="${L}" y="${T}" width="${pw}" height="${ph}" fill="transparent"/></svg>`;
+    st.geo = { X, Y, TY, L, pw, maxT, T, ph, hasT }; const svg = host.firstChild; let down = false;
+    const at = (e) => { const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, t = Math.min(lastT, Math.max(0, (x - L) / pw * maxT)); let best = 0; for (let i = 0; i < s.length; i++) if (Math.abs(s[i].t - t) < Math.abs(s[best].t - t)) best = i; return best; };
+    svg.addEventListener("pointerdown", (e) => { down = true; stopReplay(); try { svg.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } setCursor(at(e)); });
+    svg.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || down) { if (down) stopReplay(); setCursor(at(e)); } });
+    svg.addEventListener("pointerup", () => { down = false; }); svg.addEventListener("pointercancel", () => { down = false; });
+    svg.addEventListener("keydown", (e) => { const k = { ArrowLeft: -1, ArrowRight: 1, Home: -1e9, End: 1e9 }[e.key]; if (k) { e.preventDefault(); stopReplay(); setCursor(Math.max(0, Math.min(s.length - 1, st.cursor + k))); } });
+  }
+  function setCursor(i) {
+    const st = pageSt; if (!st || !st.geo) return; const x = st.src.samples[i]; if (!x) return; st.cursor = i;
+    const cx = st.geo.X(x.t), cy = st.geo.Y(x.depthM), l = $("dcCurL"), d = $("dcCurD"); if (l) { l.setAttribute("x1", cx); l.setAttribute("x2", cx); } if (d) { d.setAttribute("cx", cx); d.setAttribute("cy", cy); }
+    const r = $("dcRead"); if (r) r.innerHTML = `<span>${mmss(x.t)}</span><span class="dc-rd">${x.depthM.toFixed(1)} m</span>${x.tempC != null ? `<span class="dc-rt">${x.tempC.toFixed(1)} \u00b0C</span>` : ""}${st.series.asc ? `<span class="dc-ra">${st.rates[i] >= 0 ? "\u2191" : "\u2193"} ${Math.abs(st.rates[i]).toFixed(1)} m/min</span>` : ""}`;
+    const sl = $("dcSlide"); if (sl) sl.value = i; const tm = $("dcTime"); if (tm) tm.textContent = `${mmss(x.t)} / ${mmss(st.geo.maxT)}`;
+  }
+  function togglePlay() {
+    const st = pageSt; if (!st) return; if (st.playing) return stopReplay();
+    const s = st.src.samples; if (st.cursor >= s.length - 1) setCursor(0);
+    st.playing = true; const b = $("dcPlay"); b.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/></svg>'; b.setAttribute("aria-label", "Pause the dive replay");
+    let last = performance.now(), t = s[st.cursor].t;
+    const step = (now) => { if (!st.playing) return; t += ((now - last) / 1000) * 60 * st.speed; last = now; let i = st.cursor; while (i < s.length - 1 && s[i + 1].t <= t) i++; setCursor(i); if (i >= s.length - 1) return stopReplay(); st.raf = requestAnimationFrame(step); };
+    st.raf = requestAnimationFrame(step);
+  }
+  /** Download one dive as a UDDF file. */
+  function exportUddf(rec, src) {
+    const place = rec.location && window.Places ? window.Places.get(rec.location) : null;
+    const xml = window.UddfExport.build([{ startedAt: rec.startedAt, durationSec: rec.durationSec, maxDepthM: rec.maxDepthM, minTempC: rec.minTempC, o2Percent: rec.o2Percent, number: ctx.numbers.get(rec.fingerprint), location: rec.location, position: place ? { lat: place.lat, lon: place.lon } : null, buddy: rec.buddy, note: rec.note, samples: src.samples }], { appVersion: window.APP_VERSION });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([xml], { type: "application/xml" })); a.download = window.UddfExport.fileName({ startedAt: rec.startedAt, number: ctx.numbers.get(rec.fingerprint), location: rec.location }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    say("UDDF file saved");
+  }
+  let pageWired = false;
+  function wireDivePage() {
+    const el = $("diveView"); if (!el || pageWired) return; pageWired = true;
+    el.addEventListener("click", async (e) => {
+      const q = (sel) => e.target.closest(sel);
+      if (q("#dcBack")) return closeDive();
+      const step = q(".dc-step"); if (step) { if (step.dataset.fp) openDive(step.dataset.fp); return; }
+      const ser = q(".dc-ser[data-s]"); if (ser && pageSt) { const k = ser.dataset.s; pageSt.series[k] = !pageSt.series[k]; ser.classList.toggle("on", pageSt.series[k]); ser.setAttribute("aria-pressed", String(pageSt.series[k])); drawChart(); setCursor(pageSt.cursor); return; }
+      const sp = q(".dc-sp"); if (sp && pageSt) { pageSt.speed = +sp.dataset.sp; for (const b of el.querySelectorAll(".dc-sp")) b.classList.toggle("on", b === sp); return; }
+      if (q("#dcPlay")) return togglePlay();
+      const rec = ctx && ctx.recs.find((r) => r.fingerprint === currentDive); if (!rec) return;
+      if (q("#dcNoteBtn")) { $("dcNoteEdit").style.display = ""; $("dcNoteText").style.display = "none"; $("dcNoteBtn").style.display = "none"; $("dcNoteIn").focus(); $("dcNoteIn").dispatchEvent(new Event("input")); return; }
+      if (q("#dcNoteCancel")) { renderDivePage(); return; }
+      if (q("#dcNoteSave")) { const ok = await setNote(rec.fingerprint, $("dcNoteIn").value, rec.buddy); say(ok ? "Note saved" : "Note saved on this device; it will be sent to your account when the connection is back", ok ? "ok" : "warn"); return; }
+      if (q("#dcBuddyBtn")) { $("dcBuddyEdit").style.display = $("dcBuddyEdit").style.display === "none" ? "" : "none"; if ($("dcBuddyEdit").style.display === "") $("dcBuddyIn").focus(); return; }
+      if (q("#dcBuddySave")) { const ok = await setNote(rec.fingerprint, rec.note, $("dcBuddyIn").value); say(ok ? "Buddy saved" : "Buddy saved on this device; it will be sent to your account when the connection is back", ok ? "ok" : "warn"); return; }
+      if (q("#dcExport")) return exportUddf(rec, diveSource(rec, ctx.resolved[rec.fingerprint] || { status: "ok" }));
+      const vsave = q(".dive-loc-save"); if (vsave) { await setLocations({ [vsave.dataset.fp]: vsave.parentElement.querySelector("input").value }); say(savedText("Location saved")); return; }
+      deleteClick(e);
+    });
+    el.addEventListener("input", (e) => { if (e.target.id === "dcSlide" && pageSt) { stopReplay(); setCursor(+e.target.value); } if (e.target.id === "dcNoteIn") $("dcNoteCount").textContent = `${e.target.value.length} / 2000`; });
+    el.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; if (e.target.id === "dcBuddyIn") { e.preventDefault(); $("dcBuddySave").click(); } else if (e.target.classList && e.target.classList.contains("dive-loc")) { e.preventDefault(); const b = e.target.parentElement.querySelector(".btn-set"); if (b) b.click(); } });
+    let rw = 0; window.addEventListener("resize", () => { if (!pageOpen() || !pageSt) return; const w = $("dcChart") && $("dcChart").clientWidth; if (w && Math.abs(w - rw) > 20) { rw = w; clearTimeout(pageSt.rt); pageSt.rt = setTimeout(() => { drawChart(); setCursor(pageSt.cursor); }, 150); } });
+  }
+
+  return { openDive, claimDevice, forgetShared, syncFromDevice, syncPeregrine, probeShearwater, importFiles, deleteDives, render, revealPrompt, setLocations, cloudPull, cloudPush, exportBackup, all, copyDiagnostics, downloadDiagnostics };
 })();

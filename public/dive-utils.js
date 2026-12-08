@@ -147,9 +147,35 @@
   function uniqueDives(recs) {
     const { dup, extras } = duplicateGroups(recs);
     return recs.filter((r) => !dup.has(r.fingerprint)).map((r) => {                      // a place entered on a hidden record (for example the Cosmiq+'s) is not lost when another computer's record is the one shown
-      const hidden = extras.get(r.fingerprint); if (!hidden || r.location) return r;
-      const loc = hidden.map((h) => h.location).find(Boolean); return loc ? { ...r, location: loc } : r;
+      const hidden = extras.get(r.fingerprint); if (!hidden) return r;
+      const out = { ...r }; for (const k of ["location", "note", "buddy"]) if (!out[k]) { const v = hidden.map((h) => h[k]).find(Boolean); if (v) out[k] = v; }       // a place, note or buddy written on a hidden record is not lost
+      return out;
     }).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  }
+
+  // ---- the dive page: numbers worked out from a dive's depth samples (estimates, not measurements) ----
+  /** Facts about one scuba dive from its samples [{t (s), depthM}]: average depth, time below 30 m, descent, the fastest ascent over 30 s, a safety stop and PPO2 at the deepest point. */
+  function profileFacts(samples, o) {
+    o = o || {}; const s = (samples || []).filter((x) => x && x.depthM != null).slice().sort((a, b) => a.t - b.t); if (s.length < 3) return null;
+    const iv = o.intervalSec || Math.max(1, Math.round((s[s.length - 1].t - s[0].t) / (s.length - 1))), maxD = Math.max(...s.map((x) => x.depthM)), maxI = s.findIndex((x) => x.depthM === maxD);
+    const under = s.filter((x) => x.depthM > 0.3), avg = under.length ? under.reduce((a, x) => a + x.depthM, 0) / under.length : null;
+    const deep = s.filter((x) => x.depthM >= 30), below30 = deep.length ? { seconds: deep.length * iv, from: deep[0].t, to: deep[deep.length - 1].t } : null;
+    const di = s.findIndex((x) => x.depthM >= 0.95 * maxD), descent = di >= 0 && s[di].t > 0 && maxD >= 5 ? { toM: s[di].depthM, seconds: s[di].t, rateMPerMin: s[di].depthM / (s[di].t / 60) } : null;
+    const k = Math.max(1, Math.round(30 / iv)); let asc = null;                                  // the fastest ascent, over about 30 seconds, after the deepest point
+    for (let i = maxI; i + k < s.length; i++) { if (s[i + k].depthM < 0.8) continue; const r = (s[i].depthM - s[i + k].depthM) / ((s[i + k].t - s[i].t) / 60); if (r > 0 && (!asc || r > asc.rateMPerMin)) asc = { rateMPerMin: r, at: s[i].t }; }
+    let stop = null;                                                                              // the longest stretch after the deepest point that stays within 2 m of one level, between 3 and 7 m
+    for (let a = maxI, b = maxI; a < s.length; a++) {
+      let lo = Infinity, hi = -Infinity;
+      for (let j = a; j < s.length; j++) { lo = Math.min(lo, s[j].depthM); hi = Math.max(hi, s[j].depthM); if (hi - lo > 2) break; b = j; }
+      const seg = s.slice(a, b + 1), mean = seg.reduce((x, y) => x + y.depthM, 0) / seg.length, len = seg[seg.length - 1].t - seg[0].t + iv;
+      if (mean >= 3 && mean <= 7 && len >= 120 && (!stop || len > stop.seconds)) stop = { from: seg[0].t, to: seg[seg.length - 1].t, seconds: len, minM: Math.min(...seg.map((x) => x.depthM)), maxM: Math.max(...seg.map((x) => x.depthM)) };
+    }
+    return { avgDepthM: avg, maxDepthM: maxD, below30, descent, maxAscent: asc, safetyStop: stop, ppo2AtMax: o.o2Percent != null ? (o.o2Percent / 100) * (maxD / 10 + 1) : null, intervalSec: iv };
+  }
+  /** m/min at each sample (positive = going up), over about 30 seconds around it. */
+  function ascentRates(samples) {
+    const s = samples || [], iv = s.length > 1 ? Math.max(1, s[1].t - s[0].t) : 10, k = Math.max(1, Math.round(15 / iv));
+    return s.map((x, i) => { const a = s[Math.max(0, i - k)], b = s[Math.min(s.length - 1, i + k)], dt = (b.t - a.t) / 60; return dt > 0 ? (a.depthM - b.depthM) / dt : 0; });
   }
   /** Dive number to show: the computer's own count when it has one, otherwise its place in that computer's log (oldest = 1). */
   function diveNumbers(recs) {
@@ -324,6 +350,6 @@
 
   /** The map-pin icon (outline, takes the colour of the text around it) used wherever a place is shown. */
   const PIN = '<svg class="pin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
-  const api = { PIN, PREFERENCE, isShared, duplicateGroups, regulatorStatus, regulatorMessage, monthsSince, monthLabel, REG_HISTORY_MAX, KINDS, kindOf, byKind, durText, placeStats, pinsAndMissing, DEVICES, deviceOf, uniqueDives, duplicateMap, sameDive, diveNumbers, niceAxis, timeTicks, daysUntil, latestCert, danStatus, danText, monthKey, groupByMonth, bulkTargets, asksByMonth, REG_ORANGE, REG_RED, regulatorCount, regulatorLevel, regulatorReset, dateKey, normalizeLocation, knownLocations, groupByDate, dateLocation, locationAsks, hoursText, daysBetween, agoText, summarize };
+  const api = { profileFacts, ascentRates, PIN, PREFERENCE, isShared, duplicateGroups, regulatorStatus, regulatorMessage, monthsSince, monthLabel, REG_HISTORY_MAX, KINDS, kindOf, byKind, durText, placeStats, pinsAndMissing, DEVICES, deviceOf, uniqueDives, duplicateMap, sameDive, diveNumbers, niceAxis, timeTicks, daysUntil, latestCert, danStatus, danText, monthKey, groupByMonth, bulkTargets, asksByMonth, REG_ORANGE, REG_RED, regulatorCount, regulatorLevel, regulatorReset, dateKey, normalizeLocation, knownLocations, groupByDate, dateLocation, locationAsks, hoursText, daysBetween, agoText, summarize };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.DiveUtils = api;
 })(typeof self !== "undefined" ? self : this);

@@ -10,6 +10,7 @@ import { handleBtReports } from "./btreports.js";
 import { handleShare } from "./share.js";
 import { handleTrips } from "./trips.js";
 import { handleMcp } from "./mcp.js";
+const MAX_NOTE = 2000;
 
 // Dive Manager: static app + dive-log API. Sign-in is Google OAuth inside this Worker
 // (see auth.js). Everything except /auth/* requires a valid session: fails closed.
@@ -113,9 +114,24 @@ export default {
       return json({ updated: res.reduce((n, r) => n + (r.meta.changes || 0), 0) });
     }
 
+    // Set (or clear) the note and the buddy of existing dives (the dive page). Only the signed-in user's own dives can be touched.
+    if (url.pathname === "/api/dives/notes" && request.method === "POST") {
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "bad json" }, 400); }
+      const items = body && Array.isArray(body.items) ? body.items : null;
+      if (!items) return json({ error: "send the dives as items" }, 400);
+      if (items.length > 100) return json({ error: "max 100 dives per request" }, 413);
+      const clean = (v, max, lines) => { if (v === undefined || v === null) return ""; if (typeof v !== "string") return false; const t = v.replace(lines ? /[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]/g : /[\u0000-\u001f\u007f]/g, " ").replace(/\r\n?/g, "\n").trim(); return t.length <= max ? t : false; };
+      const ok = items.every((i) => i && typeof i.fingerprint === "string" && /^[0-9a-f]{12}$/.test(i.fingerprint) && clean(i.note, MAX_NOTE, true) !== false && clean(i.buddy, 80, false) !== false);
+      if (!ok) return json({ error: "A note is up to " + MAX_NOTE + " characters and a buddy up to 80." }, 400);
+      const stmt = env.DB.prepare("UPDATE dives SET note = ?, buddy = ? WHERE user_email = ? AND fingerprint = ?");
+      const res = await env.DB.batch(items.map((i) => stmt.bind(clean(i.note, MAX_NOTE, true), clean(i.buddy, 80, false), email, i.fingerprint)));
+      return json({ updated: res.reduce((n, r) => n + (r.meta.changes || 0), 0) });
+    }
+
     if (url.pathname === "/api/dives" && request.method === "GET") {
       const { results } = await env.DB.prepare(
-        "SELECT fingerprint, shared_from AS sharedFrom, device_mac AS deviceMac, started_at AS startedAt, mode, duration_sec AS durationSec, max_depth_m AS maxDepthM, o2_percent AS o2Percent, header_hex AS headerHex, profile_hex AS profileHex, location, device, extra FROM dives WHERE user_email = ? ORDER BY started_at DESC LIMIT 2000"
+        "SELECT fingerprint, shared_from AS sharedFrom, device_mac AS deviceMac, started_at AS startedAt, mode, duration_sec AS durationSec, max_depth_m AS maxDepthM, o2_percent AS o2Percent, header_hex AS headerHex, profile_hex AS profileHex, location, note, buddy, device, extra FROM dives WHERE user_email = ? ORDER BY started_at DESC LIMIT 2000"
       ).bind(email).all();
       const gone = await env.DB.prepare("SELECT fingerprint FROM deleted_dives WHERE user_email = ?").bind(email).all();
       return json({ dives: results, deleted: gone.results.map((r) => r.fingerprint) });
