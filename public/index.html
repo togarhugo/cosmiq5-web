@@ -568,6 +568,30 @@
             .dc-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap; } .dc-del { display: inline-flex; align-items: center; gap: 6px; width: auto; height: auto; min-height: 44px; margin: 0; padding: 0 8px; opacity: 1; } .dc-del span { font-size: 14px; text-decoration: underline; }
             #diveView .del-row { margin: 12px 0 0; }
             @media (max-width: 1023px) { .dc-figs { grid-template-columns: 1fr 1fr; gap: 10px; } .dc-fig .dc-v { font-size: 24px; } .dc-grid { grid-template-columns: minmax(0, 1fr); } .dc-facts { grid-template-columns: 1fr 1fr; } .dc-title h1 { font-size: 26px; } }
+            /* ---------- the Overview ---------- */
+            #summaryView { max-width: 1280px; }
+            .ov-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; } .ov-headtxt { min-width: 0; flex: 1 1 260px; }
+            .ov-cap { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--tx-6c757d); font-weight: 600; }
+            .ov-head .diver-name { font-size: 30px; margin: 4px 0 4px; line-height: 1.1; overflow-wrap: anywhere; } .ov-sub { font-size: 13px; color: var(--tx-6c757d); letter-spacing: .02em; line-height: 1.5; }
+            .ov-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .ov-seg { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--bd-dee2e6); border-radius: 12px; background: var(--bg-f1f3f5); }
+            .ov-seg button { border: 0; background: transparent; font-size: 14px; font-weight: 600; color: var(--tx-6c757d); min-height: 36px; padding: 0 14px; border-radius: 8px; } .ov-seg button.on { background: var(--bg-fff); color: var(--tx-212529); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+            .btn-main.ov-import { width: auto; margin: 0; min-height: 44px; padding: 0 16px; font-size: 14px; }
+            .ov-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; } .ov-k { margin: 0; } .ov-k .ov-v { font-family: var(--mono); font-size: 26px; font-weight: 700; margin: 6px 0 2px; white-space: nowrap; } .ov-v small { font-size: 16px; font-weight: 600; }
+            .ov-s { font-family: var(--mono); font-size: 11px; color: var(--tx-6c757d); text-transform: uppercase; letter-spacing: .03em; line-height: 1.4; } .ov-dup { font-size: 12px; margin: 0 2px 12px; }
+            .ov-chip { display: inline-block; margin-top: 8px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; font-family: var(--mono); } .ov-chip.down { background: var(--bg-fff4e6); color: var(--tx-d9480f); } .ov-chip.up { background: var(--bg-ebfbee); color: var(--tx-2b8a3e); }
+            .ov-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; } .ov-main, .ov-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; } .ov-main > .card, .ov-side > .card { margin: 0; }
+            .ov-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; } .ov-row h3 { margin: 0; font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--tx-495057); } .ov-link { font-size: 14px; font-weight: 600; color: var(--tx-1864ab); }
+            .ov-rl { display: grid; grid-template-columns: 54px minmax(0, 1.6fr) 96px 90px 64px 52px 44px; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; color: inherit; border: 0; border-top: 1px solid var(--bd-e9ecef); border-radius: 0; padding: 12px 0; min-height: 56px; font: inherit; font-size: 14px; } .ov-rl:first-child { border-top: 0; }
+            .ov-rl .n { font-family: var(--mono); font-weight: 700; } .ov-rl .site b { display: block; font-weight: 600; } .ov-rl .site span { font-size: 11px; color: var(--tx-6c757d); letter-spacing: .04em; text-transform: uppercase; } .ov-rl .dt { color: var(--tx-6c757d); }
+            .ov-rl .bar { height: 8px; border-radius: 4px; background: var(--bg-e9ecef); overflow: hidden; } .ov-rl .bar i { display: block; height: 100%; background: #228be6; border-radius: 4px; } .ov-rl .m { font-family: var(--mono); font-size: 13px; }
+            .ov-others { margin-top: 12px; } .ov-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .ov-pills span { font-size: 12px; background: var(--bg-f1f3f5); border-radius: 12px; padding: 4px 10px; }
+            .ov-bars { display: flex; align-items: flex-end; gap: 10px; height: 150px; margin-top: 14px; } .ov-bars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; } .ov-bars span { font-family: var(--mono); font-size: 12px; font-weight: 700; } .ov-bars i { display: block; width: 100%; border-radius: 6px 6px 0 0; background: #74c0fc; min-height: 3px; } .ov-bars .now i { background: #e8590c; }
+            .ov-barlbl { display: flex; gap: 10px; margin-top: 6px; } .ov-barlbl span { flex: 1; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--tx-6c757d); }
+            @media (max-width: 1023px) {
+                .ov-kpis { grid-template-columns: 1fr 1fr; gap: 10px; } .ov-kpis .ov-k:last-child { grid-column: 1 / -1; } .ov-k .ov-v { font-size: 23px; } .ov-head .diver-name { font-size: 26px; }
+                .ov-cols { display: flex; flex-direction: column; align-items: stretch; } .ov-main, .ov-side { display: contents; } #sumDiver { order: 1; } #mapCard { order: 2; } #ovRecent { order: 3; } #sumReg { order: 4; } #sumRegHint { order: 5; } #ovYears { order: 6; }
+                .ov-rl { grid-template-columns: 44px minmax(0, 1fr) 76px; grid-template-areas: "n site depth" "n date time"; gap: 2px 10px; } .ov-rl .n { grid-area: n; } .ov-rl .site { grid-area: site; } .ov-rl .dt { grid-area: date; font-size: 12px; } .ov-rl .bar, .ov-rl .gas { display: none; } .ov-rl .d { grid-area: depth; text-align: right; } .ov-rl .t { grid-area: time; text-align: right; font-size: 12px; color: var(--tx-6c757d); }
+            }
             /* ---------- Trips ---------- */
             .ti-trips { --ti: url(/auth/icon-trips.png); }
             .menu-btn { display: none; position: absolute; left: 0; top: 0; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 12px; background: var(--bg-e9ecef); color: var(--tx-212529); align-items: center; justify-content: center; z-index: 2; }
@@ -629,12 +653,7 @@
                 #side #acctBtn .acct-label { display: inline; }
                 #side #acctBtn img, #side #acctBtn #acctIcon { width: 32px; height: 32px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--bg-dee2e6); } #side #acctBtn img[hidden] { display: none; }
                 #main { display: block; padding: 28px 44px 56px; min-width: 0; max-width: 1280px; }
-                #summaryView { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
-                #summaryView > .card, #sumCards > .card { margin: 0; }
-                #sumEmpty, #sumRegHint, #mapCard, #sumCards { grid-column: 1 / -1; }
-                #sumCards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; } #sumCards[style*="none"] { display: none; }
-                #sumRegHint { margin: 0; }
-                #sumMap { height: 440px; }
+                #sumMap { height: 400px; }
                 #certsView { max-width: 700px; } .wallet { --cw-h: 230px; --cw-peek: 116px; }
                 #logView, #importView { max-width: 980px; } #deviceView { max-width: 1120px; }
                 #deviceView .section.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; } #deviceView .section.active > .card { margin: 0; }
@@ -693,12 +712,41 @@
         <div id="summaryView" style="display:none">
             <div id="sumTrip" class="card tp-hero" role="button" tabindex="0" style="display:none"></div>
             <div id="sumEmpty" class="card muted">No dives yet. Open the <b>Dive log</b> tab and sync your dive computer.</div>
+            <div id="ovHead" class="ov-head" style="display:none">
+                <div class="ov-headtxt"><div class="ov-cap">Overview &middot; <span id="ovPeriodLabel">all time</span></div><div id="sumName" class="diver-name"></div><div id="ovSub" class="ov-sub"></div></div>
+                <div class="ov-acts"><div id="ovPeriod" class="ov-seg" role="group" aria-label="Period"><button type="button" data-p="all" aria-pressed="true" class="on">All time</button><button type="button" data-p="year" aria-pressed="false" id="ovYearBtn"></button></div>
+                    <button id="ovImport" class="btn-main ov-import" type="button" onclick="showView('import')">Import dives</button></div>
+            </div>
+            <section id="ovKpis" class="ov-kpis" aria-label="Key figures" style="display:none">
+                <div class="card ov-k"><div class="ov-cap">Total dives</div><div id="kpiDives" class="ov-v">&ndash;</div><div id="kpiDivesSub" class="ov-s"></div></div>
+                <div class="card ov-k"><div class="ov-cap">Dive time</div><div id="kpiTime" class="ov-v">&ndash;</div><div id="kpiTimeSub" class="ov-s"></div></div>
+                <div class="card ov-k"><div class="ov-cap">Max depth</div><div id="kpiDepth" class="ov-v">&ndash;</div><div id="kpiDepthSub" class="ov-s"></div></div>
+                <div class="card ov-k"><div class="ov-cap">Dive places</div><div id="kpiPlaces" class="ov-v">&ndash;</div><div id="kpiPlacesSub" class="ov-s"></div></div>
+                <div class="card ov-k"><div id="kpiYearLabel" class="ov-cap">Logged</div><div id="kpiYear" class="ov-v">&ndash;</div><div id="kpiYearSub" class="ov-s"></div><span id="kpiYearChip" class="ov-chip" style="display:none"></span></div>
+            </section>
+            <div id="ovDupNote" class="muted ov-dup" style="display:none"></div>
+            <div class="ov-cols">
+                <div class="ov-main">
+                <div id="mapCard" class="card" style="display:none">
+                <div class="sum-label">Where you have dived</div>
+                <div id="mapKinds" class="kindseg" role="tablist" aria-label="Show on the map"></div>
+                <div id="sumMap" class="mapbox" role="region" aria-label="Map of the places you have dived"></div>
+                <div id="mapLegend" class="maplegend" aria-hidden="true"><span><i class="dot kind-scuba-dot"></i>Scuba</span><span><i class="dot kind-freedive-dot"></i>Freedive</span><span><i class="dot kind-both-dot"></i>Both</span></div>
+                <div id="mapMsg" class="muted"></div>
+                <div id="mapUnplaced"></div>
+                <div id="mapEditRow" style="display:none;margin-top:4px"><button id="mapEdit" class="linkbtn" type="button">Edit places</button></div>
+                <details id="placeDetails" class="logwrap" style="margin-top:8px"><summary>All places</summary><label class="opt" style="min-height:40px"><input type="checkbox" id="sugOn" checked /> Suggest places from the map while I type a location</label><div id="placeList"></div></details>
+            </div>
+
+                    <section id="ovRecent" class="card" aria-label="Recent logs" style="display:none"><div class="ov-row"><h3>Recent logs</h3><a href="#" id="ovAll" class="ov-link">View all &rarr;</a></div><div id="ovRecentList"></div></section>
+                </div>
+                <div class="ov-side">
             <div id="sumDiver" class="card sum" style="display:none">
-                <div id="sumName" class="diver-name"></div>
                 <div class="diver-row"><span class="ico" aria-hidden="true"><svg class="flag" viewBox="0 0 36 24" width="34" height="23"><rect width="36" height="24" rx="2" fill="#d94b3c"/><polygon points="0,0 4.3,0 36,20.3 36,24 32.2,24 0,3.8" fill="#fff"/></svg></span>
                     <div><div class="lbl">Latest certification</div><div id="sumCert" class="diver-val"></div><div id="sumCertSub" class="muted"></div></div></div>
                 <div id="sumDanRow" class="diver-row dan-none"><span class="ico" aria-hidden="true"><img class="dan-logo" src="dan-logo.png" alt="" width="31" height="32"></span>
                     <div><div class="lbl">DAN member</div><div id="sumDan" class="diver-val"></div><div id="sumDanValid" class="dan-valid"></div></div></div>
+                            <div id="sumOthers" class="ov-others" style="display:none"><div class="lbl">Other cards</div><div id="sumOthersList" class="ov-pills"></div></div>
             </div>
             <div id="sumReg" class="card sum reg-ok" style="display:none" role="button" tabindex="0">
                 <div class="sum-label">Regulator service</div>
@@ -712,27 +760,7 @@
                 <div id="sumRegMsg" class="reg-msg"></div>
             </div>
             <div id="sumRegHint" class="muted" style="display:none;text-align:center;margin:0 0 12px"><a href="#" id="sumRegHintLink">Track your regulator's service</a></div>
-            <div id="mapCard" class="card" style="display:none">
-                <div class="sum-label">Where you have dived</div>
-                <div id="mapKinds" class="kindseg" role="tablist" aria-label="Show on the map"></div>
-                <div id="sumMap" class="mapbox" role="region" aria-label="Map of the places you have dived"></div>
-                <div id="mapLegend" class="maplegend" aria-hidden="true"><span><i class="dot kind-scuba-dot"></i>Scuba</span><span><i class="dot kind-freedive-dot"></i>Freedive</span><span><i class="dot kind-both-dot"></i>Both</span></div>
-                <div id="mapMsg" class="muted"></div>
-                <div id="mapUnplaced"></div>
-                <div id="mapEditRow" style="display:none;margin-top:4px"><button id="mapEdit" class="linkbtn" type="button">Edit places</button></div>
-                <details id="placeDetails" class="logwrap" style="margin-top:8px"><summary>All places</summary><label class="opt" style="min-height:40px"><input type="checkbox" id="sugOn" checked /> Suggest places from the map while I type a location</label><div id="placeList"></div></details>
-            </div>
-            <div id="sumCards" style="display:none">
-                <div class="card sum" onclick="showView('log')" role="button" tabindex="0">
-                    <div class="sum-label">Last dive <span id="sumLastKind" class="kindchip"></span></div>
-                    <div id="sumLastDate" class="sum-big">&ndash;</div>
-                    <div id="sumLastSub" class="muted"></div>
-                </div>
-                <div class="card sum">
-                    <div class="sum-label">Total dive time</div>
-                    <div id="sumHours" class="sum-big">&ndash;</div>
-                    <div id="sumCount" class="muted"></div>
-                    <div id="sumKinds" class="kinds"></div>
+                    <section id="ovYears" class="card" aria-label="Dives per year" style="display:none"><div class="ov-row"><h3>Dives per year</h3><span id="ovYearsNote" class="ov-s"></span></div><div id="ovYearsBars" class="ov-bars"></div><div id="ovYearsLbl" class="ov-barlbl"></div></section>
                 </div>
             </div>
         </div>

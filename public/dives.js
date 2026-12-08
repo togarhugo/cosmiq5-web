@@ -452,18 +452,39 @@ const Dives = (() => {
 
   // ---------- summary page ----------
   const KIND_LABEL = { scuba: "Scuba", freedive: "Freedive" };
+  let ovPeriod = (() => { try { return localStorage.getItem("ovPeriod") === "year" ? "year" : "all"; } catch (e) { return "all"; } })();
+  const monthShort = (iso) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, 1).toLocaleDateString(undefined, { month: "short" });
+  /** The Overview: the header, the five figures, the last five dives and the dives per year. `recs` = every record; each dive is counted once. */
   function renderSummary(recs) {
-    if (!$("sumHours")) return;
-    const sm = U.summarize(recs, new Date());
-    $("sumEmpty").style.display = sm.count ? "none" : "";
-    $("sumCards").style.display = sm.count ? "" : "none";
+    if (!$("kpiDives")) return;
+    const sm = U.summarize(recs, new Date()), uniq = U.uniqueDives(recs), now = new Date(), thisYear = now.getFullYear(), years = [...new Set(uniq.map((r) => +r.startedAt.slice(0, 4)))].sort((a, b) => a - b);
+    const focus = years.includes(thisYear) || !years.length ? thisYear : years[years.length - 1];                        // the year to compare: this one, or the last one with dives
+    $("sumEmpty").style.display = sm.count ? "none" : ""; for (const id of ["ovKpis", "ovRecent", "ovYears"]) $(id).style.display = sm.count ? "" : "none";
+    const yb = $("ovYearBtn"); yb.textContent = String(focus); if (ovPeriod === "year" && !years.includes(focus)) ovPeriod = "all";
+    for (const b of document.querySelectorAll("#ovPeriod button")) { const on = b.dataset.p === ovPeriod; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+    $("ovPeriodLabel").textContent = ovPeriod === "year" ? String(focus) : "all time";
+    const d = typeof AccountArea !== "undefined" ? AccountArea.diver() : null, parts = [d && d.latestCert && d.latestCert.label, d && d.dan && d.dan.number && "DAN #" + d.dan.number, sm.count && "last dive " + U.agoText(sm.last.daysAgo)].filter(Boolean);
+    $("ovHead").style.display = sm.count || (d && d.name) ? "" : "none"; $("ovSub").textContent = parts.join(" \u00b7 ");
+    $("ovDupNote").style.display = sm.duplicates ? "" : "none";
+    if (sm.duplicates) { const nd = new Set(recs.map(U.deviceOf)).size; $("ovDupNote").textContent = `${sm.duplicates} recorded on ${nd > 2 ? "more than one" : "both"} computers, counted once (${nd > 2 ? "the preferred computer's record" : (U.DEVICES.find((x) => x.id === U.PREFERENCE.find((p) => recs.some((r) => U.deviceOf(r) === p))) || { short: "the preferred computer" }).short} used)`; }
     if (!sm.count) return;
-    $("sumLastDate").textContent = fmtDayLong(sm.last.date);
-    $("sumLastSub").innerHTML = [esc(U.agoText(sm.last.daysAgo)), sm.last.location && U.PIN + " " + esc(sm.last.location)].filter(Boolean).join(" \u00b7 ");
-    $("sumHours").textContent = U.hoursText(sm.totalSec);
-    const kc = $("sumLastKind"); kc.className = "kindchip kind-" + sm.last.kind; kc.textContent = KIND_LABEL[sm.last.kind];
-    $("sumKinds").innerHTML = U.KINDS.filter((k) => k === "scuba" || sm.byKind[k].count).map((k) => `<div class="kindrow"><span class="kindchip kind-${k}">${KIND_LABEL[k]}</span><b>${U.durText(sm.byKind[k].sec)}</b><span class="muted">${sm.byKind[k].count} dive${sm.byKind[k].count === 1 ? "" : "s"}</span></div>`).join("");
-    $("sumCount").textContent = `across ${sm.count} dive${sm.count === 1 ? "" : "s"}` + (sm.duplicates ? ` \u00b7 ${sm.duplicates} recorded on ${new Set(recs.map(U.deviceOf)).size > 2 ? "more than one" : "both"} computers, counted once (${new Set(recs.map(U.deviceOf)).size > 2 ? "the preferred computer's record" : (U.DEVICES.find((x) => x.id === U.PREFERENCE.find((p) => recs.some((r) => U.deviceOf(r) === p))) || { short: "the preferred computer" }).short} used)` : "");
+    const sel = ovPeriod === "year" ? uniq.filter((r) => +r.startedAt.slice(0, 4) === focus) : uniq, scuba = sel.filter((r) => r.mode !== "freedive"), free = sel.length - scuba.length, secs = sel.reduce((a, r) => a + r.durationSec, 0);
+    $("kpiDives").textContent = sel.length; $("kpiDivesSub").textContent = `${scuba.length} scuba${free ? ` \u00b7 ${free} freedive` : ""}`;
+    $("kpiTime").textContent = U.hoursText(secs); $("kpiTimeSub").textContent = sel.length ? `avg ${Math.max(1, Math.round(secs / sel.length / 60))} min per dive` : "";
+    const deep = sel.reduce((a, r) => (!a || r.maxDepthM > a.maxDepthM ? r : a), null);
+    $("kpiDepth").innerHTML = deep ? `${deep.maxDepthM.toFixed(1)}<small> m</small>` : "\u2013"; $("kpiDepthSub").textContent = deep ? [deep.location, `${monthShort(deep.startedAt)} ${deep.startedAt.slice(0, 4)}`].filter(Boolean).join(" \u00b7 ") : "";
+    const names = new Map(); for (const r of sel) if (r.location) names.set(r.location.trim().toLowerCase(), r.location); const onMap = [...names.values()].filter((n) => window.Places && window.Places.get(n)).length;
+    $("kpiPlaces").textContent = names.size; $("kpiPlacesSub").textContent = names.size ? `${onMap} on the map` : "none named yet";
+    const inYear = (y) => uniq.filter((r) => +r.startedAt.slice(0, 4) === y), cur = inYear(focus), prev = inYear(focus - 1), curFree = cur.filter((r) => r.mode === "freedive").length;
+    $("kpiYearLabel").textContent = `${focus} logged`; $("kpiYear").textContent = cur.length; $("kpiYearSub").textContent = `${cur.length - curFree} scuba${curFree ? ` \u00b7 ${curFree} freedive` : ""}`;
+    const chip = $("kpiYearChip"); if (prev.length && cur.length !== prev.length) { const pct = Math.round(Math.abs(cur.length - prev.length) / prev.length * 100); chip.className = "ov-chip " + (cur.length > prev.length ? "up" : "down"); chip.textContent = `${cur.length > prev.length ? "\u25b2" : "\u25bc"} ${pct}% vs ${focus - 1}`; chip.style.display = ""; } else chip.style.display = "none";
+    // the last five dives (newest first); tap one to open its page
+    const numbers = new Map(uniq.map((r, i) => [r.fingerprint, i + 1])), maxAll = Math.max(1, ...uniq.map((r) => r.maxDepthM)), recent = sel.slice().reverse().slice(0, 5);
+    $("ovRecentList").innerHTML = recent.length ? recent.map((r) => `<button class="ov-rl" type="button" data-fp="${esc(r.fingerprint)}" aria-label="Open dive ${numbers.get(r.fingerprint)}"><span class="n">#${numbers.get(r.fingerprint)}</span><span class="site"><b>${esc(r.location || "No place set")}</b><span>${esc((U.DEVICES.find((x) => x.id === U.deviceOf(r)) || { short: U.deviceOf(r) }).short)}</span></span><span class="dt">${esc(longDate(r.startedAt))}</span><span class="bar"><i style="width:${Math.max(3, Math.round(r.maxDepthM / maxAll * 100))}%"></i></span><span class="m d">${r.maxDepthM.toFixed(1)} m</span><span class="m t">${esc(fmtDur(r.durationSec))}</span><span class="m gas">${r.mode === "freedive" ? "Free" : r.o2Percent == null ? "\u2013" : r.o2Percent === 21 ? "Air" : "EAN" + r.o2Percent}</span></button>`).join("") : '<p class="muted" style="margin:8px 0 0">No dives in this period.</p>';
+    const per = new Map(years.map((y) => [y, 0])); for (const r of uniq) per.set(+r.startedAt.slice(0, 4), per.get(+r.startedAt.slice(0, 4)) + 1); const top = Math.max(1, ...per.values());
+    $("ovYearsBars").innerHTML = [...per].map(([y, n]) => `<div class="${y === focus ? "now" : ""}"><span>${n}</span><i style="height:${Math.round(n / top * 100)}%"></i></div>`).join(""); $("ovYearsLbl").innerHTML = [...per.keys()].map((y) => `<span>${y}</span>`).join("");
+    const months = new Map(); for (const r of cur) { const m = r.startedAt.slice(0, 7); months.set(m, (months.get(m) || 0) + 1); }
+    $("ovYearsNote").textContent = months.size ? [focus, ...[...months].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 2).sort((a, b) => a[0].localeCompare(b[0])).map(([m, n]) => `${monthShort(m + "-01")} ${n}`)].join(" \u00b7 ") : "";
   }
   /** Top of the Summary: your name, latest certification, DAN membership and how long it is valid (green / orange within 60 days / red when expired). */
   function renderDiverCard() {
@@ -474,6 +495,7 @@ const Dives = (() => {
     $("sumName").textContent = d.name || "Your name"; $("sumName").style.color = d.name ? "" : "var(--tx-868e96)";
     const c = d.latestCert;
     $("sumCert").textContent = c ? c.label : "None added yet";
+    const oth = $("sumOthers"); if (oth) { const list = d.otherCerts || []; oth.style.display = list.length ? "" : "none"; $("sumOthersList").innerHTML = list.map((n) => `<span>${esc(n)}</span>`).join(""); }
     $("sumCertSub").textContent = c ? [c.number && "#" + c.number, c.certifiedOn && day(c.certifiedOn)].filter(Boolean).join(" \u00b7 ") : "Add one in the Certificates tab";
     const dan = d.dan || {}, st = U.danStatus(dan.validUntil, new Date()), row = $("sumDanRow");
     row.className = "diver-row dan-" + (dan.number ? (st.state === "none" ? "none" : st.state) : "none");
@@ -549,7 +571,7 @@ const Dives = (() => {
   const DEV_KEY = "logDevice";
   let selDevice = (() => { try { return localStorage.getItem(DEV_KEY); } catch (e) { return null; } })();
   // ---- which dive computers are shown: the ones that have dives, plus the ones this person added by hand ----
-  const SRC_KEY = "sources", OWNER_KEY = "owner", USER_KEYS = ["lastSync", "diver", "regulator", SRC_KEY, "logDevice", "yearsOpen", "monthsOpen", "btLog"];
+  const SRC_KEY = "sources", OWNER_KEY = "owner", USER_KEYS = ["lastSync", "diver", "regulator", SRC_KEY, "logDevice", "yearsOpen", "monthsOpen", "ovPeriod", "btLog"];
   const HOW = { cosmiq: "Sync over Bluetooth", peregrine: "From a Shearwater Cloud export", perdix: "From a Shearwater Cloud export", garmin: "From FIT files (Garmin Connect)" };
   const loadSrc = () => { try { const a = JSON.parse(localStorage.getItem(SRC_KEY) || "[]"); return Array.isArray(a) ? a.filter((x) => U.DEVICES.some((v) => v.id === x)) : []; } catch (e) { return []; } };
   const saveSrc = (a) => { try { localStorage.setItem(SRC_KEY, JSON.stringify(a)); } catch (e) {} };
@@ -635,7 +657,7 @@ const Dives = (() => {
     return false;
   }
   function wireList(list) {
-    if (wired) return; wired = true; wireDivePage();
+    if (wired) return; wired = true; wireDivePage(); wireOverview();
     $("devTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-dev]"); if (b) pickDevice(b.dataset.dev); });
     document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest(".togo-import, #impToLog"); if (!a) return; e.preventDefault(); window.showView(a.id === "impToLog" ? "log" : "import"); });
     $("impGoLogBtn").addEventListener("click", () => window.showView("log"));
@@ -700,9 +722,11 @@ const Dives = (() => {
     document.addEventListener("focusout", () => { if (renderPending) { renderPending = false; setTimeout(render, 60); } });
   }
 
+  let renderSeq = 0;
   async function render() {
     const list = $("diveList"); if (!list) return;
-    const everything = (await all()).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    const seq = ++renderSeq, everything = (await all()).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    if (seq !== renderSeq) return;                                                      // a newer render has started: it has newer data, so this one must not overwrite it
     const own = everything.filter((r) => !r.sharedFrom);                              // the computers of this person (dives shared with you do not make a computer of yours)
     const { dup, extras } = U.duplicateGroups(everything), recs = U.uniqueDives(everything).reverse();    // the dive log: every dive once, newest first, the preferred computer's record
     $("diveCount").textContent = recs.length ? `(${recs.length})` : "";
@@ -913,6 +937,11 @@ const Dives = (() => {
     const xml = window.UddfExport.build([{ startedAt: rec.startedAt, durationSec: rec.durationSec, maxDepthM: rec.maxDepthM, minTempC: rec.minTempC, o2Percent: rec.o2Percent, number: ctx.numbers.get(rec.fingerprint), location: rec.location, position: place ? { lat: place.lat, lon: place.lon } : null, buddy: rec.buddy, note: rec.note, samples: src.samples }], { appVersion: window.APP_VERSION });
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([xml], { type: "application/xml" })); a.download = window.UddfExport.fileName({ startedAt: rec.startedAt, number: ctx.numbers.get(rec.fingerprint), location: rec.location }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     say("UDDF file saved");
+  }
+  function wireOverview() {
+    const pb = $("ovPeriod"); if (pb) pb.addEventListener("click", async (e) => { const b = e.target.closest("button[data-p]"); if (!b || b.dataset.p === ovPeriod) return; ovPeriod = b.dataset.p; try { localStorage.setItem("ovPeriod", ovPeriod); } catch (x) { /* a convenience */ } renderSummary(await all()); });
+    const rl = $("ovRecentList"); if (rl) rl.addEventListener("click", (e) => { const b = e.target.closest(".ov-rl"); if (b) openDive(b.dataset.fp); });
+    const all2 = $("ovAll"); if (all2) all2.addEventListener("click", (e) => { e.preventDefault(); window.showView("log"); });
   }
   let pageWired = false;
   function wireDivePage() {

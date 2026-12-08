@@ -60,7 +60,7 @@ const AccountArea = (() => {
   const saveDiver = () => store.set("diver", diverData);
   const fmtDay = (key) => { if (!key) return ""; const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); };
   /** What the Summary shows: the saved name (else the Google name), DAN details and the latest certification. */
-  function diver() { return { name: diverData.fullName || (me && me.name) || "", dan: diverData.dan, latestCert: diverData.latestCert }; }
+  function diver() { return { name: diverData.fullName || (me && me.name) || "", dan: diverData.dan, latestCert: diverData.latestCert, otherCerts: diverData.otherCerts || [] }; }
   function renderDan() {
     const d = diverData.dan, st = U.danStatus(d.validUntil, new Date());
     for (const [id, v] of [["danNumber", d.number], ["danPlan", d.plan], ["danValid", d.validUntil]]) if (document.activeElement !== $(id)) $(id).value = v || "";
@@ -183,6 +183,7 @@ const AccountArea = (() => {
     if (pinnedCert && !allFiles.some((f) => f.id === pinnedCert && (f.kind || "cert") === "cert")) pinnedCert = "";   // the pinned file was deleted: back to automatic
     diverData.pinnedCertId = pinnedCert;
     diverData.latestCert = (({ label, number, certifiedOn, createdAt } = {}) => (label ? { label, number, certifiedOn, createdAt } : null))(U.latestCert(allFiles, pinnedCert) || {});
+    { const main = U.latestCert(allFiles, pinnedCert); diverData.otherCerts = allFiles.filter((f) => (f.kind || "cert") === "cert" && (!main || f.id !== main.id)).map((f) => f.label); }       // the other cards, for the Overview
     const hint = $("certLatestHint");
     if (hint) hint.textContent = !allFiles.some((f) => (f.kind || "cert") === "cert") ? "" : pinnedCert ? "You chose your main certification yourself. It is the one shown on your Overview." : "Your main certification is shown on the Summary: the newest by date. Open another card and tap \u201cMake main\u201d to choose it yourself.";
     if ($("certAuto")) $("certAuto").style.display = pinnedCert ? "" : "none";

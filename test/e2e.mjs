@@ -217,7 +217,7 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
   try {
     await page.click("#connectBtn");
     await page.waitForFunction(() => /Dive sync done: 3 on device, 3 new/.test(document.getElementById("diveProgress").textContent), null, { timeout: 15000 });
-    assert.equal(await page.locator(".dive").count(), 3);
+    await page.waitForFunction(() => document.querySelectorAll("#diveList .dive").length === 3, null, { timeout: 8000 }); assert.equal(await page.locator(".dive").count(), 3);
     assert.equal(await page.locator("#diveList > p").count(), 0, "no summary line above the list");
     const row = (n) => page.locator(".dive", { has: page.locator(".dive-num", { hasText: new RegExp("^" + n + "$") }) });
     assert.match(await row(1).innerText(), /summary only/i, "dive #1: its profile was overwritten by dive #3");
@@ -229,7 +229,7 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
     assert.equal(await page.locator("#diveView svg.dc-svg").count(), 0, "no chart is drawn from another dive's bytes");
     console.log("PASS wrapped profile memory");
   } catch (e) {
-    failed++; console.log("FAIL wrapped\n ", e.message.split("\n").slice(0, 4).join(" | "));
+    failed++; console.log("FAIL wrapped\n ", e.message.split("\n").slice(0, 4).join(" | "), "\n  ", (e.stack || "").split("\n").find((l) => l.includes("e2e.mjs")));
     console.log("  progress:", await page.evaluate(() => document.getElementById("diveProgress").textContent));
     console.log("  last log:", (await page.evaluate(() => (window.__diag || []).slice(-14))).join("\n            "));
     await page.screenshot({ path: "/tmp/fail-wrap.png", fullPage: true });
@@ -327,9 +327,9 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
     assert.ok(uploaded.every((d) => /^[0-9a-f]{12}$/.test(d.fingerprint)), "dives were uploaded before their location");
     // 2. summary: last dive date (with how long ago and where) and total dive time
     await page.click("#navSummary");
-    assert.match(await page.locator("#sumLastDate").innerText(), /March 15, 2025|15 March 2025/);
-    assert.match(await page.locator("#sumLastSub").innerText(), /2 days ago.*Komodo/);
-    assert.equal(await page.locator("#sumHours").innerText(), "0 h 42 min"); assert.match(await page.locator("#sumCount").innerText(), /across 2 dives/);
+    assert.match(await page.locator("#ovSub").innerText(), /last dive 2 days ago/);
+    assert.match(await page.locator("#ovRecentList .ov-rl").first().innerText(), /Komodo/, "the newest dive is the first of the recent logs");
+    assert.equal(await page.locator("#kpiTime").innerText(), "0 h 42 min"); assert.equal(await page.locator("#kpiDives").innerText(), "2");
     // 3. it survives a reload (stored on the phone)
     await page.reload(); await page.click("#navLog"); await page.waitForSelector(".dh-loc");
     assert.deepEqual(await chips(), ["Komodo", "Komodo"]);
@@ -649,7 +649,7 @@ for (const [name, devName, extra] of [["Pixel 7", "Pixel 7"], ["iPhone 13 (WebKi
     await page.click("#navImport"); await page.setInputFiles("#impFile", good); await page.waitForFunction(() => /0 new dives imported, 3 already there/.test(document.getElementById("impMsg").textContent), null, { timeout: 8000 });
     assert.equal(uploaded.length, 5, "no duplicate upload");
     await page.click("#navSummary");
-    assert.match(await page.locator("#sumCount").innerText(), /across 4 dives . 1 recorded on both computers, counted once \(Peregrine used\)/, "5 logged, one recorded by both computers = 4, and the Summary names the record used");
+    assert.equal(await page.locator("#kpiDives").innerText(), "4"); assert.match(await page.locator("#ovDupNote").innerText(), /1 recorded on both computers, counted once \(Peregrine used\)/, "5 logged, one recorded by both computers = 4, and the Overview names the record used");
     assert.equal(await page.locator("#sumRegCount").innerText(), "3", "regulator: 4 dives minus the freedive; the dive on both wrists counted once");
     // location prompt covers imported dives, and saving it reaches them (and the record hidden behind the shown one)
     await page.click("#navLog"); await page.waitForSelector("#locPrompt input", { state: "visible" });
@@ -1030,7 +1030,7 @@ if (process.env.REAL_DB) {
   };
   const look = (page) => page.evaluate(() => { const cs = (s) => getComputedStyle(document.querySelector(s)); const lum = (c) => { const [r, g, b] = c.match(/\d+/g).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05); const sw = document.querySelector(getComputedStyle(document.getElementById("menuBtn")).display !== "none" ? "#mainNav .theme-switch" : "header .theme-switch");
-    return { theme: document.documentElement.dataset.theme, page: cs("body").backgroundColor, card: cs("#sumDiver").backgroundColor, nameRatio: ratio(cs("#sumName").color, cs("#sumDiver").backgroundColor), checked: sw.getAttribute("aria-checked"), knobX: sw.querySelector(".ts-knob").getBoundingClientRect().x - sw.getBoundingClientRect().x, scheme: cs("html").colorScheme, meta: document.querySelector('meta[name="theme-color"]').content }; });
+    return { theme: document.documentElement.dataset.theme, page: cs("body").backgroundColor, card: cs("#sumDiver").backgroundColor, nameRatio: ratio(cs("#sumName").color, cs("body").backgroundColor), checked: sw.getAttribute("aria-checked"), knobX: sw.querySelector(".ts-knob").getBoundingClientRect().x - sw.getBoundingClientRect().x, scheme: cs("html").colorScheme, meta: document.querySelector('meta[name="theme-color"]').content }; });
   try {
     // 1. nothing chosen yet: the phone's own setting decides
     let { ctx, page, errs } = await mkPage({ colorScheme: "dark" }); let d = await look(page);
@@ -1130,10 +1130,10 @@ if (process.env.REAL_DB) {
   try {
     let { ctx, page, errs } = await run(dives);
     // 1. totals: scuba (incl. gauge) and freedive, each with its time and number of dives; they add up to the total
-    const kinds = await page.evaluate(() => [...document.querySelectorAll("#sumKinds .kindrow")].map((r) => ({ chip: r.querySelector(".kindchip").textContent, cls: r.querySelector(".kindchip").className, time: r.querySelector("b").textContent, n: r.querySelector(".muted").textContent })));
-    assert.deepEqual(kinds.map((k) => [k.chip, k.time, k.n]), [["Scuba", "3 h 20 min", "4 dives"], ["Freedive", "6 min 38 s", "4 dives"]], "gauge counts as scuba; freedive time in minutes and seconds: " + JSON.stringify(kinds));
-    assert.match(kinds[0].cls, /kind-scuba/); assert.match(kinds[1].cls, /kind-freedive/); assert.equal(await page.locator("#sumHours").innerText(), "3 h 27 min", "total = scuba + freedive (12000 s + 398 s)"); assert.match(await page.locator("#sumCount").innerText(), /across 8 dives/);
-    assert.equal((await page.locator("#sumLastKind").textContent()).toLowerCase(), "freedive", "the last dive is a freedive"); assert.match(await page.locator("#sumLastKind").getAttribute("class"), /kind-freedive/);
+    const kinds = await page.evaluate(() => ({ sub: document.getElementById("kpiDivesSub").textContent, time: document.getElementById("kpiTime").textContent }));
+    assert.equal(kinds.sub, "4 scuba \u00b7 4 freedive", "gauge counts as scuba: " + JSON.stringify(kinds));
+    assert.equal(await page.locator("#kpiTime").innerText(), "3 h 27 min", "total = scuba + freedive (12000 s + 398 s)"); assert.equal(await page.locator("#kpiDives").innerText(), "8");
+    assert.equal((await page.locator("#ovRecentList .ov-rl .gas").first().textContent()).toLowerCase(), "free", "the last dive is a freedive");
     // 2. the map: a filter with the number of places per kind, pins coloured by kind, the count on a pin follows the filter
     assert.deepEqual((await page.locator("#mapKinds button").allInnerTexts()).map((t) => t.replace(/\s+/g, " ")), ["All · 3", "Scuba · 2", "Freedive · 2"]); assert.ok(await page.locator("#mapLegend").isVisible());
     const pins = () => page.evaluate(() => [...document.querySelectorAll("#sumMap .leaflet-marker-icon")].map((m) => ({ title: m.title, n: m.querySelector("text").textContent, fill: m.querySelector("path").getAttribute("fill").startsWith("url(") ? "split" : m.querySelector("path").getAttribute("fill") })).sort((a, b) => a.title.localeCompare(b.title)));
@@ -1150,7 +1150,7 @@ if (process.env.REAL_DB) {
     assert.deepEqual(errs, [], "page errors"); await ctx.close();
     // 4. nobody freediving: no filter, no legend, no freedive row - only the totals of scuba
     ({ ctx, page, errs } = await run(dives.filter((d) => d.mode !== "freedive")));
-    assert.ok(!(await page.locator("#mapKinds").isVisible()), "no filter without freedives"); assert.ok(!(await page.locator("#mapLegend").isVisible())); assert.deepEqual(await page.locator("#sumKinds .kindrow").evaluateAll((r) => r.map((x) => x.querySelector(".kindchip").textContent)), ["Scuba"]);
+    assert.ok(!(await page.locator("#mapKinds").isVisible()), "no filter without freedives"); assert.ok(!(await page.locator("#mapLegend").isVisible())); await page.waitForFunction(() => /scuba/.test(document.getElementById("kpiDivesSub").textContent)); assert.match(await page.locator("#kpiDivesSub").innerText(), /^\d+ scuba$/i, "no freedive part without freedives");
     assert.deepEqual(errs, []); await ctx.close();
     // 5. a stored 'freedive' filter does not hide the map once there are no freedives left
     ({ ctx, page, errs } = await run(dives.filter((d) => d.mode !== "freedive"), () => { try { localStorage.setItem("mapKind", "freedive"); } catch (e) {} })); assert.equal(await page.locator("#sumMap .leaflet-marker-icon").count(), 2, "pins still shown"); await ctx.close();
@@ -1297,7 +1297,7 @@ if (process.env.REAL_DB) {
     await openSource(page, "Peregrine"); await page.waitForFunction(() => /peregrine/i.test(document.getElementById("impTitle").textContent), null, { timeout: 5000 }); assert.match(await page.locator("#impTitle").innerText(), /shearwater peregrine/i); assert.ok(await page.locator("#impBt").isVisible()); assert.match(await page.locator("#dropZone").innerText(), /Shearwater Cloud/);
     await openSource(page, "Cosmiq"); await page.waitForFunction(() => document.getElementById("syncCard").style.display !== "none", null, { timeout: 5000 }); assert.ok(await page.locator("#syncCard").isVisible()); assert.ok(!(await page.locator("#importCard").isVisible()));
     // Summary counts all three Garmin dives
-    await page.click("#navSummary"); await page.waitForFunction(() => /across 3 dives/.test(document.getElementById("sumCount").textContent), null, { timeout: 5000 });
+    await page.click("#navSummary"); await page.waitForFunction(() => document.getElementById("kpiDives").textContent === "3", null, { timeout: 5000 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no horizontal scroll"); assert.deepEqual(errs, [], "page errors");
     console.log("PASS garmin import");
   } catch (e) { failed++; console.log("FAIL garmin import\n ", e.message.split("\n").slice(0, 8).join(" | "), "\n  ", (e.stack || "").split("\n").find((l) => l.includes("e2e.mjs"))); await page.screenshot({ path: "/tmp/fail-garmin.png", fullPage: true }); }
@@ -1450,7 +1450,7 @@ if (process.env.REAL_DB) {
     assert.equal(await page.locator("#diveList > p").count(), 0, "no summary line above the list"); assert.match(await page.locator("#navLog").textContent(), /Dive log \(2\)/);
     // the Import tab lists only HER computers: his Peregrine, which only exists as copies, is not one of them
     await page.click("#navImport"); assert.deepEqual((await page.locator("#devTabs button").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim()), ["Shearwater Perdix \u00b7 1", "Garmin Descent \u00b7 1"], "shared dives do not add dive computers");
-    await page.click("#navSummary"); await page.waitForFunction(() => /across 2 dives/.test(document.getElementById("sumCount").textContent), null, { timeout: 5000 });
+    await page.click("#navSummary"); await page.waitForFunction(() => document.getElementById("kpiDives").textContent === "2", null, { timeout: 5000 });
     // Account > Share dives: what is shared with her, and a way to remove it
     await page.click("#acctBtn"); await page.locator("details.acc[data-sec=share] > summary").click(); await page.waitForFunction(() => document.querySelectorAll("#shareTo option").length === 1);
     assert.equal(await page.locator("#shareTo option").first().innerText(), "Togar (togar@example.com)"); assert.match(await page.locator("#shareInList").innerText(), /2 dives from Togar \(2025-04 to 2025-04\)/); assert.match(await page.locator("#shareBadge").innerText(), /2 shared with you/);
@@ -1614,6 +1614,41 @@ if (process.env.REAL_DB) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no horizontal scroll"); assert.deepEqual(errs, [], "page errors");
     console.log("PASS dive page");
   } catch (e) { failed++; console.log("FAIL dive page\n ", e.message.split("\n").slice(0, 6).join(" | "), "\n  ", (e.stack || "").split("\n").find((l) => l.includes("e2e.mjs"))); await page.screenshot({ path: "/tmp/fail-divepage.png", fullPage: true }); }
+  await ctx.close();
+}
+// ---- scenario: the Overview (header, figures with an All time / year toggle, recent logs, certifications, dives per year) ----
+{
+  const Y = new Date().getFullYear(); let n = 0;
+  const mk = (iso, depth, dur, over = {}) => ({ fingerprint: (0xb00000000000 + (++n)).toString(16).padStart(12, "0"), device: "peregrine", startedAt: iso, mode: "scuba", durationSec: dur, maxDepthM: depth, o2Percent: 32, headerHex: "", profileHex: "", location: "Komodo", note: "", buddy: "", extra: JSON.stringify({ n, t: 27, iv: 10, s: [[10, 1, 27], [20, depth, 27], [30, 0, 27]] }), ...over });
+  const dives = [mk(`${Y - 1}-03-01T09:00:00`, 20, 2400), mk(`${Y - 1}-03-02T09:00:00`, 31, 3000, { location: "Banda" }), mk(`${Y - 1}-07-10T09:00:00`, 18, 1800), mk(`${Y - 1}-07-11T09:00:00`, 25, 2700), mk(`${Y}-01-05T09:00:00`, 22, 2400, { location: "Banda" }), mk(`${Y}-01-06T09:00:00`, 15, 60, { mode: "freedive", o2Percent: null, location: "Banda" }), mk(`${Y}-01-07T09:00:00`, 28, 3300)];
+  const ctx = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers: "block" }); const page = await ctx.newPage(); const errs = []; page.on("pageerror", (e) => errs.push(e.message));
+  await page.route("**/api/me", (r) => r.fulfill({ json: { email: "you@example.com", name: "Me", version: "0.0.0" } })); await page.route("**/api/regulator", (r) => r.fulfill({ json: { regulator: null } }));
+  await page.route("**/api/profile", (r) => r.fulfill({ json: { avatar: null, fullName: "Togar Hugo", latestCertId: "bbbbbbbbbbbbbbbb", dan: { number: "3417918", plan: "Local", validUntil: `${Y + 1}-05-28` } } }));
+  await page.route("**/api/certs", (r) => r.fulfill({ json: { certs: [["aaaaaaaaaaaaaaaa", "PADI EFR"], ["bbbbbbbbbbbbbbbb", "PADI Dive Master"], ["cccccccccccccccc", "PADI EAN32"]].map(([id, label], i) => ({ id, label, number: "", kind: "cert", certifiedOn: "", filename: "x.jpg", mime: "image/jpeg", size: 1, createdAt: `2025-01-0${i + 1} 00:00:00` })) } }));
+  await page.route("**/api/places", (r) => r.fulfill({ json: { places: [{ name: "Komodo", lat: -8.5, lon: 119.5 }] } })); await page.route("**/api/keys", (r) => r.fulfill({ json: { keys: [], max: 10 } })); await page.route("**/api/dives", (r) => r.fulfill({ json: { dives, deleted: [] } }));
+  const k = async (id) => (await page.locator("#" + id).innerText()).replace(/\s+/g, " ");
+  try {
+    await page.goto(base); await page.waitForFunction(() => document.getElementById("kpiDives").textContent === "7", null, { timeout: 8000 });
+    assert.match(await k("sumName"), /^Togar Hugo$/); assert.match(await k("ovSub"), /^PADI Dive Master . DAN #3417918 . last dive /); assert.match(await k("ovPeriodLabel"), /all time/i);
+    // the five figures: everything, each dive once
+    assert.equal(await k("kpiDives"), "7"); assert.match(await k("kpiDivesSub"), /6 scuba . 1 freedive/i); assert.equal(await k("kpiTime"), "4 h 21 min"); 
+    assert.match(await k("kpiDepth"), /^31\.0 m$/); assert.match(await k("kpiDepthSub"), /Banda . Mar \d{4}/i); assert.equal(await k("kpiPlaces"), "2"); assert.match(await k("kpiPlacesSub"), /1 on the map/i);
+    assert.match(await k("kpiYearLabel"), new RegExp(`${Y} logged`, "i")); assert.equal(await k("kpiYear"), "3"); assert.match(await k("kpiYearSub"), /2 scuba . 1 freedive/i); assert.match(await k("kpiYearChip"), new RegExp(`\\u25bc 25% vs ${Y - 1}`), "3 this year against 4 last year");
+    // the toggle: this year only (figures follow; the year card stays), remembered after a reload
+    assert.equal(await page.locator("#ovYearBtn").innerText(), String(Y)); await page.click("#ovYearBtn"); await page.waitForFunction(() => document.getElementById("kpiDives").textContent === "3"); assert.match(await k("ovPeriodLabel"), new RegExp(String(Y))); assert.match(await k("kpiDepth"), /^28\.0 m$/); assert.equal(await page.locator("#ovYearBtn").getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator("#ovRecentList .ov-rl").count(), 3, "the recent logs follow the period too");
+    await page.reload(); await page.waitForFunction(() => document.getElementById("kpiDives").textContent === "3", null, { timeout: 8000 }); await page.click("#ovPeriod button[data-p=all]"); await page.waitForFunction(() => document.getElementById("kpiDives").textContent === "7"); assert.equal(await page.evaluate(() => localStorage.getItem("ovPeriod")), "all");
+    // the last five dives, newest first; tapping one opens its page; "View all" goes to the log
+    const rows = await page.locator("#ovRecentList .ov-rl").evaluateAll((els) => els.map((e) => e.querySelector(".n").textContent)); assert.deepEqual(rows, ["#7", "#6", "#5", "#4", "#3"], "newest first, numbered like the dive log");
+    assert.match(await page.locator("#ovRecentList .ov-rl").first().innerText(), /Komodo[\s\S]*28\.0 m/i);
+    await page.locator("#ovRecentList .ov-rl").first().click(); await page.waitForSelector("#diveView .dc-title", { state: "visible" }); assert.match(await page.locator("#diveView .dc-title").innerText(), /#7/); await page.click("#dcBack"); await page.waitForSelector("#logView", { state: "visible" });
+    await page.click("#navSummary"); await page.click("#ovAll"); assert.ok(await page.locator("#logView").isVisible(), "View all opens the Dive log");
+    // certifications, DAN and the other cards; dives per year
+    await page.click("#navSummary"); assert.match(await k("sumCert"), /PADI Dive Master/); assert.deepEqual(await page.locator("#sumOthersList span").allInnerTexts(), ["PADI EFR", "PADI EAN32"]); assert.match(await k("sumDanValid"), /Valid until/);
+    assert.deepEqual(await page.locator("#ovYearsBars span").allInnerTexts(), ["4", "3"], "dives per year"); assert.deepEqual(await page.locator("#ovYearsLbl span").allInnerTexts(), [String(Y - 1), String(Y)]); assert.equal(await page.locator("#ovYearsBars .now").count(), 1, "this year is highlighted");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no horizontal scroll"); assert.deepEqual(errs, [], "page errors");
+    console.log("PASS overview");
+  } catch (e) { failed++; console.log("FAIL overview\n ", e.message.split("\n").slice(0, 6).join(" | "), "\n  ", (e.stack || "").split("\n").find((l) => l.includes("e2e.mjs"))); await page.screenshot({ path: "/tmp/fail-overview.png", fullPage: true }); }
   await ctx.close();
 }
 await browser.close(); server.close(); process.exit(failed ? 1 : 0);

@@ -65,15 +65,16 @@ In Chrome use *Add to Home screen* / *Install app*. In Bluefy use its bookmark/h
 
 The Overview opens first and shows, from top to bottom:
 
-1. **You**: your name, your **latest certification**, and your **DAN membership** with how long it is valid.
-   * Latest certification = the one you made main with **Make main** (Certificates tab). If you never chose one, it is the one with the **newest date earned**; certifications without a date only count if none of them has a date. Tip: add the date to each certification, or just pick the right one yourself.
-   * Total dive time and the dive count include both dive computers; a dive recorded by both at the same time is counted once.
-   * DAN is **green** while valid, **orange** when it expires within 60 days, **red** once expired.
-2. **Regulator service**: dives on your regulator and months since its last service, each with its own bar (**Dives** and **Time**), plus the **last service month**. The card takes the colour of the worse bar: **green**, **orange** 20 dives (or 2 months) before a limit, **red** at the limit. Defaults: every 90 dives or 12 months.
-3. **Last dive**: the date, how long ago, and where, with a **SCUBA** or **FREEDIVE** tag.
-4. **Total dive time** across all your dives, split into **Scuba** and **Freedive** (each with its dive time and number of dives). A dive in gauge mode counts as scuba. Freedives are counted apart because a freediving session has many short dives: they would otherwise inflate your dive count.
+1. **A header**: your name, then your main certification, your DAN number and how long ago your last dive was. On the right: **All time / <this year>** (the figures below follow it) and **Import dives**.
+2. **Five figures:** **total dives** (scuba and freedive), **dive time** (with the average per dive), **max depth** (with the place and month), **dive places** (how many are on the map) and **this year's dives** with how it compares with last year (▲ or ▼ in %). A dive recorded by both computers at the same time is counted once, and a small note says so.
+3. **Where you have dived**: the map with a pin for every place and the number of dives. See *6b. Maps and places*.
+4. **Recent logs**: your last five dives (newest first) with place, computer, date, a depth bar, depth, time and gas. Tap one to open its dive page; **View all →** opens the Dive log.
+5. **Dive certification & DAN**: your main certification, your **DAN membership** with how long it is valid (**green** while valid, **orange** when it expires within 60 days, **red** once expired), and your **other cards**.
+   * Main certification = the one you made main with **Make main** (Certificates tab). If you never chose one, it is the one with the **newest date earned**; certifications without a date only count if none of them has a date.
+6. **Regulator service**: dives on your regulator and months since its last service, each with its own bar (**Dives** and **Time**), plus the **last service month**. The card takes the colour of the worse bar: **green**, **orange** 20 dives (or 2 months) before the limit, **red** at the limit. Freedives do not count.
+7. **Dives per year**: a bar for each year, this year in orange, with the two busiest months.
 
-Tap the You card or the regulator card to jump to the matching Account section.
+On the way there you may also see the card of your **next trip** (see *6c. Dive trips*). Tap the certification or regulator card to jump to the matching Account section.
 
 ---
 
@@ -119,12 +120,17 @@ You dive together? **Account → Share dives** copies **your own** dive log into
 ### The dive list
 Your dives are grouped **by year** (newest year open), then by **month** and **date**. Each row shows the dive number (bold, in a small box), time, mode (scuba / freedive / gauge), maximum depth and duration.
 
-Tap a dive to open it:
-* **Depth chart** with a **grid**: horizontal lines at round depths (in metres, down the left) and vertical lines at round minutes (along the bottom), so you can read depth and time off the line.
-* **Max depth, duration, minimum temperature, O₂ %, dive number, average depth, time since your last dive, surface pressure.**
-* **Location** field for that dive.
-* the small red **bin** on the right of the dive row. It asks first (*Delete dive* / *Keep it*). Deleting removes the dive and the copies other computers recorded of it, from this phone and from your account, and it **cannot be undone**: the dive does not come back when you sync the dive computer or import a file again. Copies that were shared with other people stay on their accounts.
-* **Technical details**: the raw header bytes, for the curious.
+Tap a dive to open its **dive page**. The small red **bin** on the right of a row asks before it deletes (see *Delete* below). The Back link (or your phone's back gesture) returns to the list where you were.
+
+### The dive page
+* **Header:** the dive number, the place, date, time, gas and computer, with **← →** buttons to the previous and the next dive.
+* **Four figures:** max depth (with the average), dive time, gas mix (with PPO₂ at the deepest point) and minimum temperature.
+* **Dive profile:** depth (and temperature) against time. **Touch or hover** to read any moment (time, depth, temperature); the arrow keys move it too. **Depth**, **Temp** and **Ascent** switch lines on and off: with Ascent on, parts of the dive where you came up faster than 9 m/min are drawn red and the reading shows the ascent rate. (NDL is greyed out: the no-deco limit is not stored in the log.) **▶** replays the dive: **1x** is one minute of the dive per second, **4x** and **8x** are faster; the slider jumps to any moment. A green box marks the **safety stop**.
+* **Four facts** worked out from the depth samples: time **below 30 m**, the **descent**, the fastest **ascent** (over 30 s) and the **safety stop** (a stretch of at least 2 minutes near one depth between 3 and 7 m). They are **estimates** ("≈"); they are not shown for freedives.
+* **Gear & conditions:** the **place** (editable), computer, sample interval and whether the profile is complete, water temperature, position on the map, time since your last dive, the computer's own dive number and, for a Cosmiq+, the surface pressure and the **Technical details** (raw header bytes).
+* **Dive notes:** a **note** (up to 2,000 characters; **+ Add note** / **Edit note**) and a **buddy** (tap the *Buddy* chip). They are saved in your account, are private (a log you share with someone does not include them), and an assistant that reads your data through the MCP server can see them. If the same dive was recorded by two computers, the note belongs to the dive, not to one record.
+* **Export UDDF:** saves this dive as a **UDDF** file (the standard dive-log format) with its depth profile, place and position, gas, buddy and note. Other dive-log apps can open it, and so can this app's own Import.
+* **Delete dive:** asks first (*Delete dive* / *Keep it*). Deleting removes the dive and the copies other computers recorded of it, from this phone and from your account, and it **cannot be undone**: the dive does not come back when you sync the dive computer or import a file again. Copies that were shared with other people stay on their accounts.
 
 A badge may appear on a dive:
 | Badge | Meaning |
@@ -329,7 +335,7 @@ The menu itself shows your own address and a ready-to-copy example. In short:
   * `/summary`: number of dives and dive time per computer (Cosmiq+, Peregrine) and kind (scuba, freedive), and the time of the last dive.
   * `/dives`: your dives, newest first. Options: `limit` (1-500, default 100; at most 10 with `include`), `cursor` (the `nextCursor` of the last answer: next page), `order=asc|desc`, `from` and `to` (days like `2025-03-14`), `device=cosmiq|peregrine`, `kind=scuba|freedive`, `location=Tulamben`, `uploadedSince=2025-04-01T10:00:00Z` (only dives added after that: fetch just what is new), `include=samples` (adds the depth profile) or `include=raw` (also the Cosmiq+ device bytes).
   * `/dives/{id}`: one dive with its depth samples (`?include=raw` for the raw bytes).
-* **A dive looks like:** `id`, `device`, `kind`, `mode`, `startedAt`, `durationSec`, `maxDepthM`, `minTempC`, `o2Percent`, `diveNumber`, `location`, `position` (`{lat, lon}` where you put the place on the map, else `null`) and `uploadedAt`.
+* **A dive looks like:** `id`, `device`, `kind`, `mode`, `startedAt`, `durationSec`, `maxDepthM`, `minTempC`, `o2Percent`, `diveNumber`, `location`, `note`, `buddy`, `position` (`{lat, lon}` where you put the place on the map, else `null`) and `uploadedAt`.
 * **Example:**
   ```bash
   curl -H "Authorization: Bearer dm_YOUR_KEY" "https://<your address>/api/v1/dives?kind=scuba&limit=2"

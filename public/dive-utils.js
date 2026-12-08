@@ -138,10 +138,12 @@
     return out;
   }
   /** {dup: duplicate fingerprint -> kept fingerprint, extras: kept fingerprint -> [the records hidden behind it]} */
+  const groupCache = new WeakMap();                                                  // the same list asked again (a page draws the log, the Overview and the totals from one list): worked out once
   function duplicateGroups(recs) {
+    const hit = groupCache.get(recs); if (hit && hit.n === recs.length) return hit.v;
     const dup = duplicateMap(recs), extras = new Map(), byFp = new Map(recs.map((r) => [r.fingerprint, r]));
     for (const [d, k] of dup) { if (!extras.has(k)) extras.set(k, []); extras.get(k).push(byFp.get(d)); }
-    return { dup, extras };
+    const v = { dup, extras }; groupCache.set(recs, { n: recs.length, v }); return v;
   }
   /** Dives to count in totals: every dive once. When two computers recorded the same dive, the Cosmiq+ record is used. */
   function uniqueDives(recs) {
