@@ -280,7 +280,7 @@ test("theme: every colour variable the app uses is defined in the light and the 
 
 test("api access: the account page has the menu, the script and the endpoint information", async () => {
   const fs = await import("node:fs"), root = new URL("../public/", import.meta.url), main = fs.readFileSync(new URL("index.html", root), "utf8");
-  assert.match(main, /<details class="card acc" data-sec="api">\s*<summary>API access/); assert.match(main, /<script src="api-keys\.js"><\/script>/); assert.match(main, /ApiKeys\.init\(\)/);
+  assert.match(main, /<details class="card acc" data-sec="api">\s*<summary>API &amp; MCP/); assert.match(main, /<script src="api-keys\.js"><\/script>/); assert.match(main, /ApiKeys\.init\(\)/);
   for (const id of ["apiBase", "apiCurl", "apiExample", "apiDesc", "apiDays", "apiGen", "apiNew", "apiKeyText", "apiCopy", "apiHide", "apiList", "apiCount", "apiMsg", "apiUnlimitedWarn"]) assert.ok(main.includes(`id="${id}"`), id);
   assert.match(main, /<option value="7">7 days<\/option><option value="14">14 days<\/option><option value="30" selected>30 days<\/option><option value="0">Unlimited<\/option>/);
   for (const ep of ["/ping", "/summary", "/dives", "/dives/{id}"]) assert.ok(main.includes(`<code>${ep}</code>`), ep); for (const opt of ["limit", "cursor", "order", "from</code>, <code>to", "device", "kind", "location", "uploadedSince", "include"]) assert.ok(main.includes(`<code>${opt}</code>`), opt);

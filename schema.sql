@@ -104,7 +104,8 @@ CREATE TABLE IF NOT EXISTS api_keys (
   expires_at   TEXT,
   last_used_at TEXT,
   revoked_at   TEXT,
-  rotated_from TEXT
+  rotated_from TEXT,
+  scope        TEXT NOT NULL DEFAULT 'dives'   -- 'dives' = the dive log only, 'all' = everything in the app (migration 0013)
 );
 CREATE INDEX IF NOT EXISTS api_keys_by_user ON api_keys (user_email, created_at);
 

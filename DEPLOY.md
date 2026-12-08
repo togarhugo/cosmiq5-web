@@ -181,6 +181,7 @@ npx wrangler d1 execute cosmiq --remote --file=migrations/0009_bt_reports.sql   
 npx wrangler d1 execute cosmiq --remote --file=migrations/0010_shared_dives.sql                # dives.shared_from: dives one person copies into another's account (run once)
 npx wrangler d1 execute cosmiq --remote --file=migrations/0011_deleted_dives.sql               # deleted_dives: fingerprints of dives deleted from a log, so they are not stored again (idempotent)
 npx wrangler d1 execute cosmiq --remote --file=migrations/0012_trips.sql                        # trips: dive trips with their packing lists (idempotent)
+npx wrangler d1 execute cosmiq --remote --file=migrations/0013_key_scope.sql                    # api_keys.scope: what a key may read, dive log only or everything (run once)
 ```
 
 ### What the dive computer actually stores (decoded from a real Cosmiq+ Gen 5 with 106 dives)

@@ -98,23 +98,35 @@
    * computer are never duplicates of each other. A clock that is whole hours off is only trusted for a dive nothing else matched,
    * and each kept dive is matched that way at most once (a second dive of the same size 1-2 hours away is a different dive).
    */
+  /** The records of `list` that start within 15 hours of `r`, found by binary search on the start time (a log of a thousand dives is not compared dive by dive), in the order of `list`. */
+  function timeIndex(list) {
+    const sorted = list.map((k, i) => ({ k, i, t: startMs(k) })).sort((a, b) => a.t - b.t);
+    return (r) => {
+      const t = startMs(r), lo = t - 15 * HOUR, hi = t + 15 * HOUR; let a = 0, b = sorted.length;
+      while (a < b) { const m = (a + b) >> 1; if (sorted[m].t > lo) b = m; else a = m + 1; }
+      const out = []; for (let j = a; j < sorted.length && sorted[j].t < hi; j++) out.push(sorted[j]);
+      return out.sort((x, y) => x.i - y.i).map((x) => x.k);
+    };
+  }
   function duplicateMap(recs) {
     const out = new Map(), kept = [];
     for (const shared of [false, true]) for (const id of PREFERENCE) {
-      const mine = recs.filter((r) => deviceOf(r) === id && isShared(r) === shared), matched = new Set(), claimed = new Set(), rest = [];
-      for (const r of mine) { const hit = kept.find((k) => Math.abs(startMs(k) - startMs(r)) < 15 * HOUR && overlaps(k, r)); if (hit) { out.set(r.fingerprint, hit.fingerprint); matched.add(hit.fingerprint); } else rest.push(r); }
+      const mine = recs.filter((r) => deviceOf(r) === id && isShared(r) === shared), matched = new Set(), claimed = new Set(), rest = [], near = timeIndex(kept);
+      for (const r of mine) { const hit = near(r).find((k) => overlaps(k, r)); if (hit) { out.set(r.fingerprint, hit.fingerprint); matched.add(hit.fingerprint); } else rest.push(r); }
       // dives with no simultaneous twin: the same dive on a clock that is off. One-to-one, best match first.
       const edges = [];
-      for (const r of rest) for (const k of kept) {
-        if (matched.has(k.fingerprint) || Math.abs(startMs(k) - startMs(r)) >= 15 * HOUR) continue;
+      for (const r of rest) for (const k of near(r)) {
+        if (matched.has(k.fingerprint)) continue;
         const whole = shiftedSame(k, r), off = !whole && offClockSame(k, r), loose = !whole && !off && offClockLoose(k, r); if (!whole && !off && !loose) continue;
         edges.push({ r, k, dt: startMs(r) - startMs(k), whole, loose, cost: Math.abs((k.durationSec || 0) - (r.durationSec || 0)) / 60 + Math.abs((k.maxDepthM || 0) - (r.maxDepthM || 0)) - (whole ? 1 : 0) + Math.abs(startMs(r) - startMs(k)) / 1e7 });
       }
       edges.sort((x, y) => x.cost - y.cost);
-      const offCount = (key, fp) => edges.filter((e) => !e.whole && !e.loose && e[key].fingerprint === fp).length, refs = [], used = new Set(), take = (e) => { out.set(e.r.fingerprint, e.k.fingerprint); claimed.add(e.k.fingerprint); used.add(e.r.fingerprint); refs.push(e); };
+      const countR = new Map(), countK = new Map();                                 // how many plain look-alikes each dive has (not whole-hour, not loose)
+      for (const e of edges) if (!e.whole && !e.loose) { countR.set(e.r.fingerprint, (countR.get(e.r.fingerprint) || 0) + 1); countK.set(e.k.fingerprint, (countK.get(e.k.fingerprint) || 0) + 1); }
+      const refs = [], used = new Set(), take = (e) => { out.set(e.r.fingerprint, e.k.fingerprint); claimed.add(e.k.fingerprint); used.add(e.r.fingerprint); refs.push(e); };
       for (const e of edges) {                                                      // round 1: whole hours, and look-alikes that have no competitor
         if (used.has(e.r.fingerprint) || claimed.has(e.k.fingerprint)) continue;
-        if (e.whole || (!e.loose && offCount("r", e.r.fingerprint) === 1 && offCount("k", e.k.fingerprint) === 1)) take(e);
+        if (e.whole || (!e.loose && countR.get(e.r.fingerprint) === 1 && countK.get(e.k.fingerprint) === 1)) take(e);
       }
       for (const e of edges) {                                                      // round 2: a dive with several look-alikes only matches the one whose clock offset agrees with its neighbours' (within 6 min, within 3 days)
         if (used.has(e.r.fingerprint) || claimed.has(e.k.fingerprint)) continue;

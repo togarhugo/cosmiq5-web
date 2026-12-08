@@ -10,7 +10,7 @@
 5. [Dive log and Import](#5-dive-log-and-import)
 6. [Dive locations](#6-dive-locations) and [Dive trips](#6c-dive-trips)
 7. [Device settings](#7-device-settings)
-8. [Account](#8-account) (including [API access](#api-access-let-other-tools-read-your-dive-log))
+8. [Account](#8-account) (including [API & MCP](#api--mcp-let-other-tools-and-an-ai-assistant-read-your-data))
 9. [Understanding your dive data](#9-understanding-your-dive-data)
 10. [Privacy and security](#10-privacy-and-security)
 11. [Troubleshooting](#11-troubleshooting)
@@ -303,13 +303,14 @@ Shows the **app version**, whether a newer one is available, **Check for update*
 
 **Sign out** is at the bottom of the Account page.
 
-### API access (let other tools read your dive log)
-Account → **API access** lets another program (a dashboard, a script, a spreadsheet, a phone shortcut) **read** your dives. A key can only read: it cannot change or delete anything, and it cannot sign in to this app.
+### API & MCP (let other tools and an AI assistant read your data)
+Account → **API & MCP** lets another program (a dashboard, a script, a spreadsheet, a phone shortcut) or an **AI assistant** (through an MCP server) **read** your data. A key can only read: it cannot change or delete anything, and it cannot sign in to this app.
 
 **Make a key**
-1. Open **Account → API access**.
+1. Open **Account → API & MCP**.
 2. Under **Generate a key** write what it is for (for example *Home dashboard*) and choose how long it works: **7 days, 14 days, 30 days or Unlimited**. Prefer a time limit: an unlimited key keeps working until you revoke it.
-3. Tap **Generate key**. The key (it starts with `dm_`) appears in a green box. **Copy it now**: it is shown **only once**. The app keeps only a one-way fingerprint of it, so nobody (not even you or the app) can show it again. Lose it? **Rotate** the key to get a new one.
+3. Choose **what it can read**: **Dive log only** (dives and their depth profiles; the default) or **Everything in the app** (also your places, name and DAN details, the list of certificates, regulator service and trips with packing lists; never the scanned files). Each key in the list says which it is.
+4. Tap **Generate key**. The key (it starts with `dm_`) appears in a green box. **Copy it now**: it is shown **only once**. The app keeps only a one-way fingerprint of it, so nobody (not even you or the app) can show it again. Lose it? **Rotate** the key to get a new one.
 
 **Your keys**
 Every key is **one line**: a coloured dot (green active, orange when it ends within 3 days, red expired, grey revoked), its description, and how long it has left (*18 d*, *Never*, *Expired*, *Revoked*), then small buttons. **Tap the line** to open its details: the first letters of the key, when it was made, when it was **last used** (updated at most once an hour) and the exact expiry date.
@@ -334,6 +335,18 @@ The menu itself shows your own address and a ready-to-copy example. In short:
   curl -H "Authorization: Bearer dm_YOUR_KEY" "https://<your address>/api/v1/dives?kind=scuba&limit=2"
   ```
 * Errors come as `{"error": "invalid_key", "message": "..."}` with status 400 (bad option), 401 (missing, invalid, expired or revoked key), 404 or 405 (this API only reads).
+
+**MCP server (for an AI assistant)**
+MCP is the standard way to let an AI assistant read data from an app. The **MCP server** card in the same section shows this app's own address (`https://<your address>/mcp`) and three ready-to-copy ways to connect an MCP client:
+* **Config file:** the usual `mcpServers` block with the address and your key in an `Authorization: Bearer` header.
+* **Command:** `npx -y mcp-remote <address> --header "Authorization: Bearer <key>"`, for clients that start a local program (needs Node.js).
+* **Address + key:** the address, the header name and the header value for apps that have a form for a custom connector. If an app has just one *API key* box, paste the key alone (the server also reads it from an `x-api-key` header).
+
+Use a key made for **Everything**: **Make a key that can read everything** in the card does the choosing for you. Right after you generate a key the snippets are filled in with it (until you leave the page); later they show `dm_YOUR_KEY`, because a key is never shown twice. A key for the dive log only works too, but then the assistant only gets the dive tools.
+
+The tools are all read only: `get_overview`, `dive_statistics`, `list_dives`, `get_dive` (with the depth profile on request), `list_places`, `get_profile`, `list_certificates`, `get_regulator`, `list_trips` and `get_trip`. The assistant can answer questions like *which trip had my deepest dive*, *how many dives did I do in Komodo*, *when is my regulator due* or *how heavy is my dive bag*. Totals count a dive recorded by two computers once. Some apps (for example web chat apps) only accept servers that use a sign-in screen and cannot send a key: if yours does not accept the key, use a client that does (a desktop app or a command-line client).
+
+The same extra data is on the REST API for keys made for Everything: `/stats`, `/overview`, `/profile`, `/certificates`, `/regulator`, `/places`, `/trips` and `/trips/{id}` (`/stats` and `/overview` also work with a dive-log key; the others answer 403).
 
 **Good to know**
 * Depth is in metres, temperature in °C, durations in seconds. `startedAt` is the dive computer's own clock (no time zone).

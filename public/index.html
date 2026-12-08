@@ -468,6 +468,11 @@
             .maplegend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--tx-6c757d); margin: 2px 0 4px; }
             .maplegend .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
             .kind-scuba-dot { background: #228be6; } .kind-freedive-dot { background: #12b886; } .kind-both-dot { background: linear-gradient(90deg, #228be6 50%, #12b886 50%); }
+            .scopeopt { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--bd-ced4da); border-radius: 10px; margin-top: 6px; background: var(--bg-fff); cursor: pointer; } .scopeopt.on { border-color: var(--bd-339af0); background: var(--bg-e7f5ff); }
+            .scopeopt input { width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; flex: none; } .scopeopt b { display: block; font-size: 14px; } .scopeopt .muted { display: block; font-size: 12px; }
+            #mcpCard .apiline code, #mcpCard .apiline pre { overflow-wrap: anywhere; word-break: break-all; white-space: pre-wrap; font-size: 12px; } #mcpCard .apiline .btn-set { flex: none; }
+            .mcpcan { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .mcpcan div { background: var(--bg-f1f3f5); border-radius: 8px; padding: 7px 9px; font-size: 12.5px; } .mcpcan b { display: block; font-size: 13px; }
+            .mcpask { font-size: 13px; background: var(--bg-fff4e6); border-radius: 8px; padding: 8px 10px; margin-top: 8px; } .kscope { flex: none; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--bg-e7f5ff); color: var(--tx-1864ab); } .kscope.all { background: var(--bg-ebfbee); color: var(--tx-2b8a3e); }
             .apiline { display: flex; gap: 8px; align-items: flex-start; } .apiline code, .apiline pre { flex: 1; min-width: 0; margin: 0; }
             #apiDocs code { font-family: var(--mono); font-size: 12.5px; background: var(--bg-f1f3f5); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
             #apiDocs pre { font-family: var(--mono); font-size: 12px; background: var(--bg-f1f3f5); padding: 8px 10px; border-radius: 8px; overflow-x: auto; white-space: pre; } #apiDocs pre.apiexample { margin: 8px 0 0; max-height: 220px; }
@@ -1349,12 +1354,12 @@
             </details>
 
             <details class="card acc" data-sec="api">
-                <summary>API access <span id="apiBadge" class="regbadge" style="display:none"></span></summary>
+                <summary>API &amp; MCP <span id="apiBadge" class="regbadge" style="display:none"></span></summary>
                 <div class="acc-body">
-                    <p class="muted" style="margin:0 0 10px">Let another tool (a dashboard, a script, a spreadsheet) <b>read</b> your dive log. A key can only read dives: it cannot change or delete anything and it cannot open this app.</p>
+                    <p class="muted" style="margin:0 0 10px">Let another tool (a dashboard, a script, a spreadsheet) or an <b>AI assistant</b> (through an MCP server) <b>read</b> your data. A key can only read: it cannot change or delete anything and it cannot open this app. Choose what a key may read when you make it: the <b>dive log only</b>, or <b>everything</b> in the app.</p>
 
                     <div class="subcard" id="apiDocs" style="margin-top:0">
-                        <h4>How to use it</h4>
+                        <h4>REST API (for scripts and spreadsheets)</h4>
                         <div class="muted" style="margin-bottom:4px">Base address</div>
                         <div class="apiline"><code id="apiBase"></code><button id="apiCopyBase" class="btn-set" type="button">Copy</button></div>
                         <div class="muted" style="margin:10px 0 4px">Send your key in a header (never in the web address)</div>
@@ -1405,6 +1410,11 @@
                         <input id="apiDesc" class="fld" maxlength="60" placeholder="e.g. Home dashboard" autocomplete="off" />
                         <label class="label" for="apiDays">Works for</label>
                         <select id="apiDays" class="fld"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>30 days</option><option value="0">Unlimited</option></select>
+                        <div class="label" style="margin-top:10px" id="apiScopeLabel">What can it read?</div>
+                        <div role="radiogroup" aria-labelledby="apiScopeLabel" id="apiScope">
+                            <label class="scopeopt on" for="apiScopeDives"><input type="radio" name="apiScope" id="apiScopeDives" value="dives" checked /><span><b>Dive log only</b><span class="muted">Dives and their depth profiles.</span></span></label>
+                            <label class="scopeopt" for="apiScopeAll"><input type="radio" name="apiScope" id="apiScopeAll" value="all" /><span><b>Everything in the app</b><span class="muted">Dives, places, your profile and DAN details, the list of certificates (never the scans), regulator service and trips with packing lists.</span></span></label>
+                        </div>
                         <div id="apiUnlimitedWarn" class="muted" style="display:none;color:var(--tx-d9480f)">An unlimited key works until you revoke it. A key with a time limit is safer: rotate it when it runs out.</div>
                         <button id="apiGen" class="btn-set" type="button" style="margin-top:8px">Generate key</button>
                     </div>
@@ -1413,6 +1423,28 @@
                     <div id="apiList"></div>
                     <div id="apiMsg" class="msg" role="status"></div>
                     <p class="muted" style="margin:8px 0 0">Tap a key for details. <b>&#8635; Rotate</b>: new secret and a fresh time limit, the old secret stops working at once. <b>&#8856; Revoke</b>: off for good. <b>Delete</b> removes it from the list. Each asks &ldquo;Sure?&rdquo; first.</p>
+
+                    <div class="subcard" id="mcpCard">
+                        <h4>MCP server</h4>
+                        <p class="muted" style="margin:0 0 8px">Connect any MCP client to your data, so you can ask questions about your dives, trips and packing. Use a key that can read <b>everything</b>.</p>
+                        <div class="muted" style="margin-bottom:4px">Server address</div>
+                        <div class="apiline"><code id="mcpUrl"></code><button id="mcpCopyUrl" class="btn-set" type="button">Copy</button></div>
+                        <div class="muted" style="margin:10px 0 4px">Sign in with a header</div>
+                        <div class="apiline"><code id="mcpHeader"></code><button id="mcpCopyHeader" class="btn-set" type="button">Copy</button></div>
+                        <div id="mcpTabs" class="kindseg" role="tablist" aria-label="How to connect" style="margin-top:12px"><button type="button" role="tab" data-tab="json" class="active" aria-selected="true">Config file</button><button type="button" role="tab" data-tab="cmd" aria-selected="false">Command</button><button type="button" role="tab" data-tab="form" aria-selected="false">Address + key</button></div>
+                        <div id="mcpPaneJson" class="mcppane"><div class="apiline"><pre id="mcpJson"></pre><button id="mcpCopyJson" class="btn-set" type="button">Copy</button></div></div>
+                        <div id="mcpPaneCmd" class="mcppane" style="display:none"><div class="muted" style="margin-bottom:4px">For clients that start a local program (needs Node.js)</div><div class="apiline"><pre id="mcpCmd"></pre><button id="mcpCopyCmd" class="btn-set" type="button">Copy</button></div></div>
+                        <div id="mcpPaneForm" class="mcppane" style="display:none"><div class="muted" style="margin-bottom:4px">For apps with a form for a custom connector. Some apps have a single &ldquo;API key&rdquo; box: paste just the key.</div>
+                            <div class="muted" style="margin:6px 0 4px">Address</div><div class="apiline"><code id="mcpFormUrl"></code><button class="btn-set mcpcopy" type="button" data-from="mcpFormUrl">Copy</button></div>
+                            <div class="muted" style="margin:6px 0 4px">Header name</div><div class="apiline"><code id="mcpFormName">Authorization</code><button class="btn-set mcpcopy" type="button" data-from="mcpFormName">Copy</button></div>
+                            <div class="muted" style="margin:6px 0 4px">Header value</div><div class="apiline"><code id="mcpFormValue"></code><button class="btn-set mcpcopy" type="button" data-from="mcpFormValue">Copy</button></div></div>
+                        <div id="mcpKeyNote" class="muted" style="margin-top:8px"></div>
+                        <button id="mcpMakeKey" class="btn-set" type="button" style="margin-top:8px">Make a key that can read everything</button>
+                        <div class="subcard" style="margin-top:12px"><h4>What it can read</h4>
+                            <div class="mcpcan"><div><b>Overview</b>totals, last dive</div><div><b>Dives</b>with depth profiles</div><div><b>Places</b>pins and dive counts</div><div><b>Profile</b>name, DAN, latest certification</div><div><b>Certificates</b>names and dates</div><div><b>Regulator</b>service status</div><div><b>Trips</b>dates, packing, weights</div><div><b>Statistics</b>by year, place, computer</div></div>
+                            <div class="mcpask">Try asking: &ldquo;Which trip had my deepest dive, and how many dives was that?&rdquo;</div>
+                            <div class="muted" style="margin-top:8px;font-size:12px">Read only: nothing can be added, changed or deleted. Certificate scans and your password are never sent. Revoke the key and access stops at once.</div></div>
+                    </div>
                 </div>
             </details>
 

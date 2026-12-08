@@ -9,6 +9,7 @@ import { IMPORTED_DEVICES } from "./devices.js";
 import { handleBtReports } from "./btreports.js";
 import { handleShare } from "./share.js";
 import { handleTrips } from "./trips.js";
+import { handleMcp } from "./mcp.js";
 
 // Dive Manager: static app + dive-log API. Sign-in is Google OAuth inside this Worker
 // (see auth.js). Everything except /auth/* requires a valid session: fails closed.
@@ -65,6 +66,7 @@ export default {
 
     // The read-only API for other tools: authenticated by a key in a header (never a cookie), so it comes before the cookie checks below.
     if (url.pathname === "/api/v1" || url.pathname.startsWith("/api/v1/")) return handleApiV1(request, url, env);
+    if (url.pathname === "/mcp" || url.pathname === "/mcp/") return handleMcp(request, env);                          // MCP server: also keyed, no cookies
 
     // Same-origin check for every state-changing request (cookies are SameSite=Lax as well).
     if (request.method !== "GET" && request.method !== "HEAD") {
