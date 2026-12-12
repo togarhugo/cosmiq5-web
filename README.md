@@ -2,7 +2,7 @@
 
 A web app to **manage a Deepblu Cosmiq+ Gen 5 dive computer** now that the official app has been discontinued: change its settings, download and keep your dive log, and track your diving, all from a phone or laptop browser over Bluetooth.
 
-> **Current version: 0.22.0** · User manual: [MANUAL.md](MANUAL.md) · Deployment: [DEPLOY.md](DEPLOY.md) · Bluetooth protocol notes: [technical_documentation.md](technical_documentation.md)
+> **Current version: 0.23.0** · User manual: [MANUAL.md](MANUAL.md) · Deployment: [DEPLOY.md](DEPLOY.md) · Bluetooth protocol notes: [technical_documentation.md](technical_documentation.md)
 
 ## What it does
 
@@ -19,7 +19,7 @@ A web app to **manage a Deepblu Cosmiq+ Gen 5 dive computer** now that the offic
 | **API & MCP** | Read-only **API keys** (made for the dive log only, or for everything) and an **MCP server** (`/mcp`) so an AI assistant can read your dives, places, profile, certificates, regulator and trips. Configuration snippets are in Account. |
 | **Share dives** | In Account: copy your own dive log into the other person's account (they dive together), with a date range and a preview; the other person can remove it. Shared dives rank after the receiver's own computers. |
 | **Account** | Profile picture and name, change password, **DAN insurance** details and documents, regulator tracker, API keys, help and app version. |
-| **Laptop layout** | From 1024 px wide the tabs become a **left sidebar** and the content uses the width; phones keep the single-column layout. |
+| **Laptop layout** | From 1024 px wide the app gets a **top bar** (logo, today's date, theme switch, account) with the tabs as one **pill strip** under it, like app.thmlab.org; phones keep the single-column layout. |
 | **API** | Make **API keys** in the Account area (7, 14, 30 days or unlimited; rotate and revoke) and let other tools read your dive log through a small read-only API: `/api/v1/dives`, `/dives/{id}`, `/summary`. The menu shows the endpoints. Keys are shown once and stored only as a hash. |
 | **Sign-in** | Google, or email + password followed by a 6-digit authenticator code. |
 

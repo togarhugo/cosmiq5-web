@@ -10,9 +10,10 @@
         <meta name="mobile-web-app-capable" content="yes" />
         <script src="version.js"></script>
         <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
-        <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-        <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png" />
-        <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+        <link rel="icon" href="/auth/favicon.svg?v=3" type="image/svg+xml" />
+        <link rel="icon" href="/auth/favicon-32.png?v=3" sizes="32x32" type="image/png" />
+        <link rel="icon" href="icon-192.png?v=3" sizes="192x192" type="image/png" />
+        <link rel="apple-touch-icon" href="/auth/apple-touch-icon.png?v=3" />
         <title>Dive Manager</title>
         <link rel="preload" href="/auth/fonts/Urbanist-Variable.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="stylesheet" href="/auth/fonts.css" />
@@ -569,7 +570,7 @@
             #diveView .del-row { margin: 12px 0 0; }
             @media (max-width: 1023px) { .dc-figs { grid-template-columns: 1fr 1fr; gap: 10px; } .dc-fig .dc-v { font-size: 24px; } .dc-grid { grid-template-columns: minmax(0, 1fr); } .dc-facts { grid-template-columns: 1fr 1fr; } .dc-title h1 { font-size: 26px; } }
             /* ---------- the Overview ---------- */
-            #summaryView { max-width: 1280px; }
+            #summaryView { max-width: none; }
             .ov-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; } .ov-headtxt { min-width: 0; flex: 1 1 260px; }
             .ov-cap { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--tx-6c757d); font-weight: 600; }
             .ov-head .diver-name { font-size: 30px; margin: 4px 0 4px; line-height: 1.1; overflow-wrap: anywhere; } .ov-sub { font-size: 13px; color: var(--tx-6c757d); letter-spacing: .02em; line-height: 1.5; }
@@ -635,38 +636,41 @@
             @media (min-width: 1024px) { #tripsView { max-width: 780px; } }
             @media (max-width: 380px) { .tp-three { grid-template-columns: 1fr 1fr; } }
             /* ---------- laptop / desktop layout: a left sidebar and a wide content area. Below 1024px nothing changes (phone layout). ---------- */
-            #shell, #side, #main { display: contents; } .acct-label { display: none; }
+            #shell, #side, #main { display: contents; } .acct-label { display: none; } .today, .side-rule { display: none; }
             @media (min-width: 1024px) {
                 body { max-width: none; margin: 0; padding: 0; }
-                #shell { display: grid; grid-template-columns: 268px minmax(0, 1fr); min-height: 100vh; }
-                #side { display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; box-sizing: border-box; overflow-y: auto; padding: 24px 16px 14px; background: var(--bg-fff); border-right: 1px solid var(--bd-dee2e6); }
+                /* top bar like app.thmlab.org: logo + date on the left, status / theme / account on the right, a hairline, then the tabs as one pill and the connect button */
+                #shell { display: block; max-width: 1400px; margin: 0 auto; padding: 26px 44px 64px; min-height: 100vh; }
+                #side { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "brand today status theme acct" "rule rule rule rule rule" "nav nav nav conn conn"; column-gap: 16px; row-gap: 20px; align-items: center; }
                 #side header { display: contents; }
-                #side .brand { order: 0; text-align: left; margin: 0 0 22px 6px; } #side .brand .logo { width: 196px; height: auto; }
-                #side .nav { order: 1; flex-direction: column; gap: 4px; margin: 0 0 18px; overflow: visible; }
-                #side .nav > button { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 11px 14px; font-size: 15px; text-align: left; border-radius: 10px; }
-                #side .nav .ti { width: 24px; height: 24px; flex: none; }
+                #side .brand { grid-area: brand; text-align: left; margin: 0; } #side .brand .logo { width: 190px; height: auto; }
+                #side .today { grid-area: today; display: block; text-align: left; margin-left: 4px; color: var(--tx-6c757d); font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                #side .side-rule { grid-area: rule; display: block; height: 1px; background: var(--bd-dee2e6); }
+                #side #status { grid-area: status; margin: 0; text-align: right; }
+                #side header .theme-slot { grid-area: theme; position: static; padding: 0; margin: 0; }
+                #side #acctBtn.avatar { grid-area: acct; position: static; width: 46px; height: 46px; min-height: 0; padding: 0; border: 1px solid rgba(255, 255, 255, .22); background: var(--grad, var(--bg-dee2e6)); color: var(--tx-495057); box-shadow: none; }
+                #side #acctBtn.avatar.active { box-shadow: 0 0 0 2px var(--grad-line, var(--blue)); }
+                #side .nav { grid-area: nav; justify-self: start; display: inline-flex; flex-direction: row; gap: 4px; margin: 0; padding: 6px; overflow: visible; border: 1px solid var(--bd-dee2e6); border-radius: 999px; background: var(--bg-fff); }
+                #side .nav > button { flex: none; flex-direction: row; justify-content: flex-start; gap: 8px; padding: 10px 20px; min-height: 44px; font-size: 15px; text-align: left; border-radius: 999px; }
+                #side .nav .ti { width: 20px; height: 20px; flex: none; }
                 #side .nav > button:not(.active) { background: transparent; } #side .nav > button:not(.active):hover { background: var(--bg-e9ecef); }
-                #side #connectBtn, #side #disconnectBtn { order: 2; margin-bottom: 6px; font-size: 15px; padding: 12px; }
-                #side #status { order: 3; text-align: left; margin: 2px 6px 10px; }
-                #side #btBanner, #side #clockStatus, #side #syncBanner { order: 4; text-align: left; font-size: 12px; }
-                #side .theme-slot { order: 8; position: static; margin-top: auto; padding: 16px 6px 10px; }
-                #side #acctBtn.avatar { order: 9; position: static; width: 100%; height: auto; min-height: 0; border-radius: 10px; padding: 8px 10px; gap: 12px; justify-content: flex-start; background: transparent; box-shadow: none; border: 0; color: var(--tx-495057); font-size: 15px; font-weight: 600; }
-                #side #acctBtn.avatar:hover { background: var(--bg-e9ecef); } #side #acctBtn.avatar.active { background: var(--bg-343a40); color: var(--tx-fff); box-shadow: none; }
-                #side #acctBtn .acct-label { display: inline; }
-                #side #acctBtn img, #side #acctBtn #acctIcon { width: 32px; height: 32px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--bg-dee2e6); } #side #acctBtn img[hidden] { display: none; }
-                #main { display: block; padding: 28px 44px 56px; min-width: 0; max-width: 1280px; }
+                #side #connectBtn, #side #disconnectBtn { grid-area: conn; justify-self: end; width: auto; margin: 0; padding: 0 24px; min-height: 46px; font-size: 15px; }
+                #side #btBanner, #side #clockStatus, #side #syncBanner { grid-column: 1 / -1; margin: 0; text-align: left; font-size: 12px; }
+                #main { display: block; padding: 28px 0 0; min-width: 0; max-width: none; }
                 #sumMap { height: 400px; }
                 #certsView { max-width: 700px; } .wallet { --cw-h: 230px; --cw-peek: 116px; }
                 #logView, #importView { max-width: 980px; } #deviceView { max-width: 1120px; }
                 #deviceView .section.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; } #deviceView .section.active > .card { margin: 0; }
                 #accountView { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; max-width: 1100px; } #accountView[style*="none"] { display: none; }
                 #accountView > .card { margin: 0; }
-                #toast { left: calc(50% + 134px); }
             }
             @media (max-width: 380px) { .stats { grid-template-columns: repeat(2, 1fr); } }
             #accountView input[type="password"], #accountView input[inputmode] { box-sizing: border-box; min-height: 44px; font-size: 16px; }
+            .kic { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 14px; border-radius: 14px; background: var(--kt, #e7f5ff); color: var(--kc, #1c7ed6); border: 1px solid var(--kb, transparent); }
+            .kic-blue { --kt: #e7f5ff; --kc: #1c7ed6; } .kic-green { --kt: #ebfbee; --kc: #2b8a3e; } .kic-indigo { --kt: #edf2ff; --kc: #4c6ef5; } .kic-orange { --kt: #fff4e6; --kc: #e8590c; } .kic-teal { --kt: #e6fcf5; --kc: #0c8599; }
+            @container ov (max-width: 539px) { .kic { display: none; } }
             /* ---------- shared look with app.thmlab.org: rounder panels, pill buttons, Urbanist ---------- */
-            .card { border-radius: 20px; padding: 18px; } .card h3 { letter-spacing: .01em; }
+            .card { border-radius: 24px; padding: 20px; } .card h3 { letter-spacing: .01em; }
             .btn-main { border-radius: 999px; } .tabs { border-radius: 16px; } .tab { border-radius: 12px; } .nav > button { border-radius: 14px; } #side .nav > button { border-radius: 14px; }
             details.year { border-radius: 20px; } .dive { border-radius: 16px; } details.mbox { border-radius: 16px; } .subcard { border-radius: 14px; } .ov-seg { border-radius: 999px; } .ov-seg button { border-radius: 999px; }
             h1.brand { margin-bottom: 4px; }
@@ -679,9 +683,11 @@
             <button id="menuBtn" class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mainNav"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
             <div class="theme-slot" data-theme-switch></div>
             <h1 class="brand"><img class="logo logo-light" src="/auth/logo-light.png" alt="Dive Manager" width="176" height="43"><img class="logo logo-dark" src="/auth/logo-dark.png" alt="Dive Manager" width="176" height="43" loading="lazy"></h1>
+            <div id="todayLbl" class="today" aria-hidden="true"></div>
             <div id="status" class="status">Disconnected</div>
             <button id="acctBtn" class="avatar" type="button" aria-label="Account" onclick="showView('account')"><img id="acctImg" alt="" hidden /><span id="acctIcon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" fill="currentColor"/></svg></span><span class="acct-label">Account</span></button>
         </header>
+        <div class="side-rule" aria-hidden="true"></div>
 
         <button id="connectBtn" class="btn-main" onclick="connect()">
             Connect & Sync
@@ -725,11 +731,11 @@
                     <button id="ovImport" class="btn-main ov-import" type="button" onclick="showView('import')">Import dives</button></div>
             </div>
             <section id="ovKpis" class="ov-kpis" aria-label="Key figures" style="display:none">
-                <div class="card ov-k"><div class="ov-cap">Total dives</div><div id="kpiDives" class="ov-v">&ndash;</div><div id="kpiDivesSub" class="ov-s"></div></div>
-                <div class="card ov-k"><div class="ov-cap">Dive time</div><div id="kpiTime" class="ov-v">&ndash;</div><div id="kpiTimeSub" class="ov-s"></div></div>
-                <div class="card ov-k"><div class="ov-cap">Max depth</div><div id="kpiDepth" class="ov-v">&ndash;</div><div id="kpiDepthSub" class="ov-s"></div></div>
-                <div class="card ov-k"><div class="ov-cap">Dive places</div><div id="kpiPlaces" class="ov-v">&ndash;</div><div id="kpiPlacesSub" class="ov-s"></div></div>
-                <div class="card ov-k"><div id="kpiYearLabel" class="ov-cap">Logged</div><div id="kpiYear" class="ov-v">&ndash;</div><div id="kpiYearSub" class="ov-s"></div><span id="kpiYearChip" class="ov-chip" style="display:none"></span></div>
+                <div class="card ov-k"><i class="kic kic-blue" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h10a3 3 0 0 1 3 3v13H9a3 3 0 0 1-3-3z"/><path d="M6 17a3 3 0 0 1 3-3h10"/></svg></i><div class="ov-cap">Total dives</div><div id="kpiDives" class="ov-v">&ndash;</div><div id="kpiDivesSub" class="ov-s"></div></div>
+                <div class="card ov-k"><i class="kic kic-green" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></i><div class="ov-cap">Dive time</div><div id="kpiTime" class="ov-v">&ndash;</div><div id="kpiTimeSub" class="ov-s"></div></div>
+                <div class="card ov-k"><i class="kic kic-indigo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="M7 11.5l5 5 5-5"/><path d="M5 20h14"/></svg></i><div class="ov-cap">Max depth</div><div id="kpiDepth" class="ov-v">&ndash;</div><div id="kpiDepthSub" class="ov-s"></div></div>
+                <div class="card ov-k"><i class="kic kic-orange" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></i><div class="ov-cap">Dive places</div><div id="kpiPlaces" class="ov-v">&ndash;</div><div id="kpiPlacesSub" class="ov-s"></div></div>
+                <div class="card ov-k"><i class="kic kic-teal" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></i><div id="kpiYearLabel" class="ov-cap">Logged</div><div id="kpiYear" class="ov-v">&ndash;</div><div id="kpiYearSub" class="ov-s"></div><span id="kpiYearChip" class="ov-chip" style="display:none"></span></div>
             </section>
             <div id="ovDupNote" class="muted ov-dup" style="display:none"></div>
             <div class="ov-cols">
@@ -1620,6 +1626,7 @@
             document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
             window.matchMedia("(min-width: 1024px)").addEventListener("change", (e) => { if (e.matches) openMenu(false); });
             let currentView = "summary";
+            (() => { const el = document.getElementById("todayLbl"); if (el) el.textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }); })();
             function showView(v) {
                 currentView = v;
                 for (const [name, nav] of [["summary", "navSummary"], ["device", "navDevice"], ["log", "navLog"], ["import", "navImport"], ["certs", "navCerts"], ["trips", "navTrips"], ["dive", null], ["account", null]]) {

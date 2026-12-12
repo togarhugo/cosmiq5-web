@@ -4,7 +4,7 @@
    -> public/auth/logo-dark.png   tile + white wordmark   (dark pages, the default look)
       public/auth/logo-light.png  tile + dark wordmark    (light theme)
       public/icon-192.png, icon-512.png (rounded, transparent corners), icon-maskable-512.png (full bleed, for Android), apple-touch-icon.png
-      public/favicon.svg (the tile, embedded) ; copies of apple-touch-icon.png and favicon.svg in public/auth/ (the sign-in pages are public)"""
+      public/favicon.svg (the tile, embedded), public/auth/favicon-32.png and favicon.ico (served at /favicon.ico) ; copies of apple-touch-icon.png and favicon.svg in public/auth/ (the sign-in pages are public)"""
 from PIL import Image, ImageDraw, ImageFilter
 import numpy as np, os, io, base64, shutil
 here = os.path.dirname(__file__); root = os.path.join(here, "..", "public")
@@ -53,7 +53,16 @@ def icon(size, name, inset=0.0, fill=None):
 icon(192, "icon-192.png"); icon(512, "icon-512.png")
 icon(512, "icon-maskable-512.png", inset=0.14, fill=(14, 31, 36, 255))          # Android crops a circle / squircle out of the middle 80 %
 icon(180, "apple-touch-icon.png", inset=0.0, fill=(14, 31, 36, 255))              # iOS rounds the corners itself: no transparency
-buf = io.BytesIO(); tile.resize((96, 96), Image.LANCZOS).convert("RGBA").quantize(colors=64, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(buf, "PNG", optimize=True)
+from PIL import ImageEnhance
+def small(n):
+    """Thin line art turns faint at tab size: shrink in steps, then lift contrast and sharpen so the mask still reads at 16 px."""
+    im = tile.resize((n, n), Image.LANCZOS); rgb, a = im.convert("RGB"), im.getchannel("A")
+    rgb = ImageEnhance.Contrast(ImageEnhance.Brightness(rgb).enhance(1.35)).enhance(1.45).filter(ImageFilter.UnsharpMask(radius=0.8, percent=140, threshold=0))
+    out = rgb.convert("RGBA"); out.putalpha(a); return out
+small(32).save(os.path.join(root, "auth", "favicon-32.png"), optimize=True)
+frames = [small(n) for n in (48, 32, 16)]
+frames[0].save(os.path.join(root, "auth", "favicon.ico"), format="ICO", sizes=[(48, 48), (32, 32), (16, 16)], append_images=frames[1:])   # for browsers that ask for /favicon.ico by themselves
+buf = io.BytesIO(); small(96).convert("RGBA").quantize(colors=64, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(buf, "PNG", optimize=True)
 svg = f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 96 96"><image width="96" height="96" xlink:href="data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}"/></svg>\n'
 open(os.path.join(root, "favicon.svg"), "w").write(svg)
 for f in ("apple-touch-icon.png", "favicon.svg"): shutil.copy(os.path.join(root, f), os.path.join(root, "auth", f))
