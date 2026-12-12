@@ -345,7 +345,7 @@ test("Google sign-in copies the Google profile picture into the profile (and sti
     let res; try { res = await callback(env, l); } finally { globalThis.fetch = real; }
     assert.equal(res.status, 302, "signed in either way"); const cookie = "dc_session=" + cookieOf(res, "dc_session");
     const p = await (await call(env, "/api/profile", { headers: { cookie } })).json();
-    assert.deepEqual(urls, ["https://lh3.googleusercontent.com/a/abc=s256-c"]);
+    assert.deepEqual(urls, ["https://lh3.googleusercontent.com/a/abc=s256-c-rj"]);
     assert.equal(p.avatar, ok ? "data:image/jpeg;base64," + Buffer.from(jpeg).toString("base64") : null); assert.equal(p.avatarSource, ok ? "google" : null);
   }
 });

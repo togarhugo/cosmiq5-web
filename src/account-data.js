@@ -7,12 +7,12 @@ const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const KINDS = ["cert", "dan"];
 const GOOGLE_PIC = /^https:\/\/lh[0-9]+\.googleusercontent\.com\/[A-Za-z0-9_\/.:-]+(=[A-Za-z0-9-]+)?$/;
 /** Copies the person's Google profile picture (the `picture` claim) into their profile at sign-in: only from Google's own image host,
- *  as a 256 px JPEG under 100 KB, stored like an uploaded picture so the page never loads anything from another website.
+ *  as a 256 px JPEG under 100 KB (the "-rj" suffix makes Google convert PNG/WebP photos to JPEG), stored like an uploaded picture so the page never loads anything from another website.
  *  Never throws and never blocks a sign-in: any problem just means no Google picture. */
 export async function saveGooglePicture(env, email, picture, fetchFn = fetch) {
   try {
     if (typeof picture !== "string" || picture.length > 600 || !GOOGLE_PIC.test(picture)) return false;
-    const res = await fetchFn(picture.replace(/=[A-Za-z0-9-]+$/, "") + "=s256-c", { signal: AbortSignal.timeout(3000), redirect: "error" });
+    const res = await fetchFn(picture.replace(/=[A-Za-z0-9-]+$/, "") + "=s256-c-rj", { signal: AbortSignal.timeout(3000), redirect: "error" });
     if (!res.ok || Number(res.headers.get("content-length") || 0) > 150_000) return false;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.length < 100 || buf.length > 100_000 || !(buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff)) return false;

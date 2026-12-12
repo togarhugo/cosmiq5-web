@@ -217,7 +217,7 @@ test("Google profile picture: copied at sign-in from Google's image host only, s
     assert.equal(await saveGooglePicture(env, "me@example.com", bad, stub()), false, String(bad).slice(0, 50));
   assert.deepEqual(asked, [], "nothing was fetched for a refused address");
   // a good one: the 256 px variant is requested, stored, and returned as the avatar
-  assert.equal(await saveGooglePicture(env, "me@example.com", P, stub()), true); assert.deepEqual(asked, ["https://lh3.googleusercontent.com/a/ACg8ocJabc-123_xyz=s256-c"]);
+  assert.equal(await saveGooglePicture(env, "me@example.com", P, stub()), true); assert.deepEqual(asked, ["https://lh3.googleusercontent.com/a/ACg8ocJabc-123_xyz=s256-c-rj"]);
   let p = await (await send(env, me, "GET", "/api/profile")).json();
   assert.equal(p.avatar, "data:image/jpeg;base64," + b64(jpeg)); assert.equal(p.avatarSource, "google"); assert.equal(p.hasGoogleAvatar, true);
   assert.equal((await (await send(env, other, "GET", "/api/profile")).json()).avatar, null, "private to the person");
