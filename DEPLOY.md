@@ -93,7 +93,7 @@ download and upload. Tap **Download raw backup** after the first sync.
   message only says it was sent and not rejected.
 
 ### Account area (the avatar at the top right)
-- **Profile picture:** cropped to a 256x256 JPEG in the browser and stored in your account; the header and Account page show it.
+- **Profile picture:** your own upload is cropped to a 256x256 JPEG in the browser and stored in your account (`profiles.avatar`). At each Google sign-in the Worker also copies the person's Google picture (`picture` claim, fetched as `=s256-c` from `lh*.googleusercontent.com` only, a JPEG under 100 KB, 3 s timeout, never blocks the sign-in) into `profiles.google_avatar`. The header and Account page show the upload if there is one, else the Google picture; removing the upload brings the Google picture back. Nothing is loaded from Google's site by the page itself.
 - **Change password:** needs the current password and a current authenticator code; the authenticator stays the same
   (**Reset authenticator** is the separate flow that shows a new QR code).
 - **Certificates (own tab):** upload a PDF/JPEG/PNG/WebP of a card (up to 1 MB; photos are shrunk automatically), with a name and an
@@ -183,6 +183,7 @@ npx wrangler d1 execute cosmiq --remote --file=migrations/0011_deleted_dives.sql
 npx wrangler d1 execute cosmiq --remote --file=migrations/0012_trips.sql                        # trips: dive trips with their packing lists (idempotent)
 npx wrangler d1 execute cosmiq --remote --file=migrations/0013_key_scope.sql                    # api_keys.scope: what a key may read, dive log only or everything (run once)
 npx wrangler d1 execute cosmiq --remote --file=migrations/0014_dive_notes.sql                    # dives.note and dives.buddy: a note and a buddy per dive (run once)
+npx wrangler d1 execute cosmiq --remote --file=migrations/0015_google_avatar.sql                 # profiles.google_avatar: the Google profile picture (run once, BEFORE deploying the code that uses it)
 ```
 
 ### What the dive computer actually stores (decoded from a real Cosmiq+ Gen 5 with 106 dives)

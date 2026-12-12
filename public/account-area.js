@@ -35,12 +35,16 @@ const AccountArea = (() => {
   function canvasOf(img, w, h, sx, sy, sw, sh) { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h); return c; }
 
   // ---------- profile picture ----------
-  function setAvatar(dataUrl) {
+  let hasGoogleAvatar = false;
+  /** source: "own" (uploaded), "google" (copied at Google sign-in) or null/undefined (unknown yet, e.g. from the phone's cache). */
+  function setAvatar(dataUrl, source, hasGoogle) {
     for (const [img, icon] of [["acctImg", "acctIcon"], ["profImg", "profIcon"]]) {
       const i = $(img), c = $(icon); if (!i) continue;
       if (dataUrl) { i.src = dataUrl; i.hidden = false; c.style.display = "none"; } else { i.hidden = true; i.removeAttribute("src"); c.style.display = ""; }
     }
-    $("avatarRemove").style.display = dataUrl ? "" : "none";
+    $("avatarRemove").style.display = source === "own" ? "" : "none";
+    $("avatarRemove").textContent = hasGoogle ? "Use Google picture" : "Remove";
+    $("avatarHint").textContent = source === "google" ? "This is your Google profile picture. Upload your own to replace it." : source === "own" && hasGoogle ? "This is the picture you uploaded. \u201cUse Google picture\u201d brings your Google one back." : "";
     store.set("avatar", dataUrl || null);
   }
   async function pickAvatar(file) {
@@ -51,7 +55,7 @@ const AccountArea = (() => {
       let q = 0.86, url = c.toDataURL("image/jpeg", q);
       while (url.length > 140000 && q > 0.4) { q -= 0.1; url = c.toDataURL("image/jpeg", q); }
       await api("PUT", "/api/profile/avatar", { dataUrl: url });
-      setAvatar(url); say("Profile picture updated"); note("profMsg", "Profile picture updated.");
+      setAvatar(url, "own", hasGoogleAvatar); say("Profile picture updated"); note("profMsg", "Profile picture updated.");
     } catch (e) { note("profMsg", e.message, true); }
   }
 
@@ -362,14 +366,14 @@ const AccountArea = (() => {
       Dives.render();
     }).catch(() => {});
     api("GET", "/api/profile").then((p) => {
-      setAvatar(p.avatar); pinnedCert = p.latestCertId || ""; diverData.fullName = p.fullName || ""; diverData.dan = p.dan || diverData.dan; saveDiver();
+      hasGoogleAvatar = !!p.hasGoogleAvatar; setAvatar(p.avatar, p.avatarSource, hasGoogleAvatar); pinnedCert = p.latestCertId || ""; diverData.fullName = p.fullName || ""; diverData.dan = p.dan || diverData.dan; saveDiver();
       if (document.activeElement !== $("fullName")) $("fullName").value = diverData.fullName || (me && me.name) || "";
       renderDan();
     }).catch(() => renderDan());
     loadFiles();
     api("GET", "/api/regulator").then((r) => { setReg(r.regulator); renderRegulator(); }).catch(() => renderRegulator());
     $("avatarFile").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) pickAvatar(f); });
-    $("avatarRemove").addEventListener("click", async () => { try { await api("DELETE", "/api/profile/avatar"); setAvatar(null); say("Profile picture removed"); note("profMsg", ""); } catch (e) { note("profMsg", e.message, true); } });
+    $("avatarRemove").addEventListener("click", async () => { try { const r = await api("DELETE", "/api/profile/avatar"); setAvatar(r.avatar || null, r.avatarSource, hasGoogleAvatar); say(r.avatar ? "Using your Google picture" : "Profile picture removed"); note("profMsg", ""); } catch (e) { note("profMsg", e.message, true); } });
     for (const cfg of FILE_KINDS) {                                              // certifications and DAN documents share one mechanism
       $(cfg.file).addEventListener("change", (e) => { const f = e.target.files[0]; $(cfg.fileName).textContent = f ? f.name : ""; if (f && !$(cfg.label).value) $(cfg.label).value = cfg.defaultLabel || f.name.replace(/\.[^.]*$/, "").replace(/[_-]+/g, " ").slice(0, 80); });
       $(cfg.add).addEventListener("click", () => addFile(cfg)); $(cfg.list).addEventListener("click", (e) => fileAction(cfg, e));

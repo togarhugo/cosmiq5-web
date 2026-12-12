@@ -5,6 +5,23 @@ const MAX_AVATAR_CHARS = 150_000;            // a 256x256 JPEG is ~15-40 KB
 const MAX_FILE_BYTES = 1_000_000, MAX_FILES = 12, MAX_BODY_CHARS = 1_500_000;
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const KINDS = ["cert", "dan"];
+const GOOGLE_PIC = /^https:\/\/lh[0-9]+\.googleusercontent\.com\/[A-Za-z0-9_\/.:-]+(=[A-Za-z0-9-]+)?$/;
+/** Copies the person's Google profile picture (the `picture` claim) into their profile at sign-in: only from Google's own image host,
+ *  as a 256 px JPEG under 100 KB, stored like an uploaded picture so the page never loads anything from another website.
+ *  Never throws and never blocks a sign-in: any problem just means no Google picture. */
+export async function saveGooglePicture(env, email, picture, fetchFn = fetch) {
+  try {
+    if (typeof picture !== "string" || picture.length > 600 || !GOOGLE_PIC.test(picture)) return false;
+    const res = await fetchFn(picture.replace(/=[A-Za-z0-9-]+$/, "") + "=s256-c", { signal: AbortSignal.timeout(3000), redirect: "error" });
+    if (!res.ok || Number(res.headers.get("content-length") || 0) > 150_000) return false;
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf.length < 100 || buf.length > 100_000 || !(buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff)) return false;
+    let bin = ""; for (let i = 0; i < buf.length; i += 0x2000) bin += String.fromCharCode(...buf.subarray(i, i + 0x2000));
+    await env.DB.prepare("INSERT INTO profiles (user_email, google_avatar, updated_at) VALUES (?,?,datetime('now')) ON CONFLICT(user_email) DO UPDATE SET google_avatar = excluded.google_avatar, updated_at = excluded.updated_at")
+      .bind(email, "data:image/jpeg;base64," + btoa(bin)).run();
+    return true;
+  } catch { return false; }
+}
 /** "" or a real calendar date YYYY-MM-DD between 1990 and 2100; false if invalid. */
 function dateOnly(v) {
   if (v === undefined || v === null || v === "") return "";
@@ -52,8 +69,9 @@ export async function handleAccountData(request, url, env, email) {
 
   // ---- profile picture -------------------------------------------------------------------------------------------
   if (path === "/api/profile" && m === "GET") {
-    const r = await env.DB.prepare("SELECT avatar, full_name, dan_number, dan_plan, dan_valid_until, latest_cert_id FROM profiles WHERE user_email = ?").bind(email).first();
-    return json({ avatar: r ? r.avatar : null, fullName: r ? r.full_name : "", latestCertId: r ? r.latest_cert_id : "", dan: { number: r ? r.dan_number : "", plan: r ? r.dan_plan : "", validUntil: r ? r.dan_valid_until : "" } });
+    const r = await env.DB.prepare("SELECT avatar, google_avatar, full_name, dan_number, dan_plan, dan_valid_until, latest_cert_id FROM profiles WHERE user_email = ?").bind(email).first();
+    const own = r && r.avatar || null, google = r && r.google_avatar || null;   // your own picture wins; otherwise the Google one
+    return json({ avatar: own || google, avatarSource: own ? "own" : google ? "google" : null, hasGoogleAvatar: !!google, fullName: r ? r.full_name : "", latestCertId: r ? r.latest_cert_id : "", dan: { number: r ? r.dan_number : "", plan: r ? r.dan_plan : "", validUntil: r ? r.dan_valid_until : "" } });
   }
   if (path === "/api/profile/name" && m === "PUT") {
     const { b, tooBig } = await body(request);
@@ -97,7 +115,8 @@ export async function handleAccountData(request, url, env, email) {
   }
   if (path === "/api/profile/avatar" && m === "DELETE") {
     await env.DB.prepare("UPDATE profiles SET avatar = NULL, updated_at = datetime('now') WHERE user_email = ?").bind(email).run();
-    return json({ ok: true });
+    const g = await env.DB.prepare("SELECT google_avatar FROM profiles WHERE user_email = ?").bind(email).first();
+    return json({ ok: true, avatar: g && g.google_avatar || null, avatarSource: g && g.google_avatar ? "google" : null });   // back to the Google picture, if there is one
   }
 
   // ---- regulator ---------------------------------------------------------------------------------------------------

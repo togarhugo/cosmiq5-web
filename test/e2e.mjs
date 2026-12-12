@@ -1652,4 +1652,24 @@ if (process.env.REAL_DB) {
   } catch (e) { failed++; console.log("FAIL overview\n ", e.message.split("\n").slice(0, 6).join(" | "), "\n  ", (e.stack || "").split("\n").find((l) => l.includes("e2e.mjs"))); await page.screenshot({ path: "/tmp/fail-overview.png", fullPage: true }); }
   await ctx.close();
 }
+// ---- scenario: profile picture: the Google picture is the avatar until you upload your own; removing yours brings Google's back ----
+{
+  const ctx = await browser.newContext({ ...devices["Pixel 7"], serviceWorkers: "block" }); const page = await ctx.newPage(); const errs = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  const G = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAB//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="; let state = { own: null }; const calls = [];
+  await page.route("**/api/me", (r) => r.fulfill({ json: { email: "you@example.com", name: "Me", version: "0.0.0" } })); await page.route("**/api/regulator", (r) => r.fulfill({ json: { regulator: null } }));
+  await page.route("**/api/certs", (r) => r.fulfill({ json: { certs: [] } })); await page.route("**/api/places", (r) => r.fulfill({ json: { places: [] } })); await page.route("**/api/dives", (r) => r.fulfill({ json: { dives: [] } }));
+  await page.route("**/api/profile", (r) => r.fulfill({ json: { avatar: state.own || G, avatarSource: state.own ? "own" : "google", hasGoogleAvatar: true, fullName: "Me", latestCertId: "", dan: { number: "", plan: "", validUntil: "" } } }));
+  await page.route("**/api/profile/avatar", async (r) => { const m = r.request().method(); calls.push(m); if (m === "PUT") { state.own = r.request().postDataJSON().dataUrl; await r.fulfill({ json: { ok: true } }); } else { state.own = null; await r.fulfill({ json: { ok: true, avatar: G, avatarSource: "google" } }); } });
+  try {
+    await page.goto(base); await page.waitForTimeout(600); await page.evaluate(() => showView("account")); await page.locator("details.acc[data-sec=profile] > summary").click(); await page.waitForTimeout(300);
+    const src = () => page.evaluate(() => ({ nav: document.getElementById("acctImg").getAttribute("src"), prof: document.getElementById("profImg").getAttribute("src"), hint: document.getElementById("avatarHint").textContent, removeVisible: getComputedStyle(document.getElementById("avatarRemove")).display !== "none", removeText: document.getElementById("avatarRemove").textContent }));
+    let a = await src(); assert.equal(a.nav, G, "the Google picture is the avatar"); assert.equal(a.prof, G); assert.match(a.hint, /Google profile picture/); assert.equal(a.removeVisible, false, "nothing of yours to remove yet");
+    await page.setInputFiles("#avatarFile", { name: "me.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") }); await page.waitForTimeout(800);
+    a = await src(); assert.ok(a.nav.startsWith("data:image/jpeg") && a.nav !== G, "your own picture replaces it"); assert.deepEqual(calls, ["PUT"]); assert.equal(a.removeVisible, true); assert.equal(a.removeText, "Use Google picture"); assert.match(a.hint, /you uploaded/);
+    await page.click("#avatarRemove"); await page.waitForTimeout(500); a = await src(); assert.equal(a.nav, G, "back to the Google picture"); assert.deepEqual(calls, ["PUT", "DELETE"]); assert.equal(a.removeVisible, false); assert.match(a.hint, /Google profile picture/);
+    assert.deepEqual(errs, []); console.log("PASS profile picture (Google)");
+  } catch (e) { failed++; console.log("FAIL profile picture (Google)\n ", e.message.split("\n").slice(0, 4).join(" | "), "\n  ", (e.stack || "").split("\n").find((l) => l.includes("e2e.mjs"))); await page.screenshot({ path: "/tmp/fail-avatar.png", fullPage: true }); }
+  await ctx.close();
+}
 await browser.close(); server.close(); process.exit(failed ? 1 : 0);
