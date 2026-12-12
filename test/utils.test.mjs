@@ -209,11 +209,11 @@ test("Places.suggest: parses Photon results, drops junk and duplicates, needs 3 
   delete globalThis.fetch;
 });
 
-test("app icons: a diver-down flag in every size, linked from the app and the sign-in pages", async () => {
+test("app icons: the diving-mask tile in every size, linked from the app and the sign-in pages", async () => {
   const fs = await import("node:fs"), root = new URL("../public/", import.meta.url);
   const png = (f) => { const b = fs.readFileSync(new URL(f, root)); assert.deepEqual([...b.slice(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], f + " is a PNG"); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
-  assert.deepEqual(png("icon-192.png"), { w: 192, h: 192 }); assert.deepEqual(png("icon-512.png"), { w: 512, h: 512 }); assert.deepEqual(png("apple-touch-icon.png"), { w: 180, h: 180 });
-  for (const f of ["favicon.svg", "auth/favicon.svg"]) { const s = fs.readFileSync(new URL(f, root), "utf8"); assert.match(s, /^<svg [^>]*viewBox="0 0 64 64"/); assert.match(s, /#d94b3c/); assert.match(s, /<polygon[^>]*fill="#fff"/); assert.ok(!/<script|onload|href=/i.test(s), "no active content in the icon"); }
+  assert.deepEqual(png("icon-192.png"), { w: 192, h: 192 }); assert.deepEqual(png("icon-512.png"), { w: 512, h: 512 }); assert.deepEqual(png("icon-maskable-512.png"), { w: 512, h: 512 }); assert.deepEqual(png("apple-touch-icon.png"), { w: 180, h: 180 });
+  for (const f of ["favicon.svg", "auth/favicon.svg"]) { const s = fs.readFileSync(new URL(f, root), "utf8"); assert.match(s, /^<svg [^>]*viewBox="0 0 96 96"/); assert.match(s, /<image [^>]*href="data:image\/png;base64,/); assert.ok(!/<script|onload/i.test(s) && !/href="https?:/i.test(s), "no active content or outside links in the icon"); assert.ok(s.length < 12000, "the favicon stays small (" + s.length + ")"); }
   assert.deepEqual(fs.readFileSync(new URL("auth/apple-touch-icon.png", root)), fs.readFileSync(new URL("apple-touch-icon.png", root)));
   const main = fs.readFileSync(new URL("index.html", root), "utf8"); assert.match(main, /rel="icon" href="favicon\.svg" type="image\/svg\+xml"/); assert.match(main, /rel="apple-touch-icon" href="apple-touch-icon\.png"/);
   for (const f of ["auth/login.html", "auth/mfa.html"]) { const h = fs.readFileSync(new URL(f, root), "utf8"); assert.match(h, /rel="icon" href="\/auth\/favicon\.svg"/, f); assert.match(h, /rel="apple-touch-icon" href="\/auth\/apple-touch-icon\.png"/, f); }
@@ -224,25 +224,25 @@ test("logo: a transparent PNG for each theme, shown in the app header and on bot
   const fs = await import("node:fs"), root = new URL("../public/", import.meta.url), zlib = await import("node:zlib");
   for (const f of ["auth/logo-light.png", "auth/logo-dark.png"]) {
     const b = fs.readFileSync(new URL(f, root)); assert.deepEqual([...b.slice(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], f + " is a PNG");
-    assert.ok(b.readUInt32BE(16) >= 700 && b.readUInt32BE(16) <= 900, "sharp enough for a phone screen: " + b.readUInt32BE(16)); assert.ok(b.length < 60_000, f + " stays small (" + b.length + " bytes)");
+    assert.ok(b.readUInt32BE(16) >= 600 && b.readUInt32BE(16) <= 900, "sharp enough for a phone screen: " + b.readUInt32BE(16)); assert.ok(b.length < 30_000, f + " stays small (" + b.length + " bytes)");
     assert.equal(b[25], 3, "a palette image"); assert.ok(b.includes(Buffer.from("tRNS")), "with transparency");
     let i = 8, trns = null; while (i < b.length) { const len = b.readUInt32BE(i), type = b.slice(i + 4, i + 8).toString(); if (type === "tRNS") trns = b.slice(i + 8, i + 8 + len); i += 12 + len; }
     assert.ok([...trns].some((v) => v === 0), "one palette entry is fully transparent (so there is no faint box around the logo)");
   }
   const main = fs.readFileSync(new URL("index.html", root), "utf8"); assert.match(main, /<h1 class="brand"><img class="logo logo-light" src="\/auth\/logo-light\.png" alt="Dive Manager"/); assert.match(main, /class="logo logo-dark" src="\/auth\/logo-dark\.png" alt="Dive Manager"/);
   for (const f of ["auth/login.html", "auth/mfa.html"]) { const h = fs.readFileSync(new URL(f, root), "utf8"); assert.match(h, /<h1 class="brand"><img class="logo logo-light" src="\/auth\/logo-light\.png"/, f); assert.match(h, /html\[data-theme="dark"\] \.brand \.logo-dark \{ display: inline-block; \}/, f); assert.ok(!/<h1>Dive Manager<\/h1>/.test(h), f + ": the plain text title is gone"); }
-  assert.ok(fs.existsSync(new URL("../design/logo-source.png", root)), "the source artwork is kept so the logo can be regenerated");
+  assert.ok(fs.existsSync(new URL("../design/logo-v2-source.webp", root)), "the source artwork is kept so the logo can be regenerated");
 });
 
-test("fonts and tab icons: Geist and Geist Mono served from the app, tab icons as one-colour masks", async () => {
+test("fonts and tab icons: Urbanist and Geist Mono served from the app, tab icons as one-colour masks", async () => {
   const fs = await import("node:fs"), root = new URL("../public/", import.meta.url);
-  for (const [f, min] of [["auth/fonts/Geist-Variable.woff2", 40000], ["auth/fonts/GeistMono-Variable.woff2", 40000]]) { const b = fs.readFileSync(new URL(f, root)); assert.equal(b.slice(0, 4).toString(), "wOF2", f + " is a WOFF2 font"); assert.ok(b.length > min && b.length < 120000, f + " " + b.length); }
-  assert.match(fs.readFileSync(new URL("auth/fonts/LICENSE-Geist-OFL.txt", root), "utf8"), /OPEN FONT LICENSE/i, "the licence travels with the fonts");
-  const css = fs.readFileSync(new URL("auth/fonts.css", root), "utf8"); assert.match(css, /font-family: "Geist";[^}]*Geist-Variable\.woff2[^}]*font-weight: 100 900/); assert.match(css, /font-family: "Geist Mono";[^}]*GeistMono-Variable\.woff2/); assert.ok(!/https?:\/\//.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "no font is loaded from another website");
+  for (const [f, min] of [["auth/fonts/Urbanist-Variable.woff2", 15000], ["auth/fonts/GeistMono-Variable.woff2", 40000]]) { const b = fs.readFileSync(new URL(f, root)); assert.equal(b.slice(0, 4).toString(), "wOF2", f + " is a WOFF2 font"); assert.ok(b.length > min && b.length < 120000, f + " " + b.length); }
+  assert.match(fs.readFileSync(new URL("auth/fonts/LICENSE-Urbanist-OFL.txt", root), "utf8"), /OPEN FONT LICENSE/i, "the licence travels with the fonts");
+  const css = fs.readFileSync(new URL("auth/fonts.css", root), "utf8"); assert.match(css, /font-family: "Urbanist";[^}]*Urbanist-Variable\.woff2[^}]*font-weight: 100 900/); assert.match(css, /font-family: "Geist Mono";[^}]*GeistMono-Variable\.woff2/); assert.ok(!/https?:\/\//.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "no font is loaded from another website");
   for (const f of ["auth/icon-summary.png", "auth/icon-log.png", "auth/icon-import.png", "auth/icon-cert.png", "auth/icon-device.png"]) { const b = fs.readFileSync(new URL(f, root)); assert.deepEqual([...b.slice(0, 4)], [0x89, 0x50, 0x4e, 0x47]); assert.equal(b.readUInt32BE(16), 148); assert.equal(b.readUInt32BE(20), 148); assert.equal(b[25], 6, f + " has an alpha channel (the mask)"); }
-  const main = fs.readFileSync(new URL("index.html", root), "utf8"); assert.match(main, /href="\/auth\/fonts\.css"/); assert.match(main, /rel="preload" href="\/auth\/fonts\/Geist-Variable\.woff2" as="font" type="font\/woff2" crossorigin/); assert.match(main, /--mono: "Geist Mono"/);
+  const main = fs.readFileSync(new URL("index.html", root), "utf8"); assert.match(main, /href="\/auth\/fonts\.css"/); assert.match(main, /rel="preload" href="\/auth\/fonts\/Urbanist-Variable\.woff2" as="font" type="font\/woff2" crossorigin/); assert.match(main, /--mono: "Geist Mono"/);
   for (const [id, cls] of [["navSummary", "ti-summary"], ["navLog", "ti-log"], ["navDevice", "ti-device"]]) assert.match(main, new RegExp(`id="${id}"[^>]*><i class="ti ${cls}" aria-hidden="true"></i><span>`));
-  for (const f of ["auth/login.html", "auth/mfa.html"]) { const h = fs.readFileSync(new URL(f, root), "utf8"); assert.match(h, /<link rel="stylesheet" href="\/auth\/fonts\.css">/, f); assert.match(h, /font-family:"Geist"/, f); }
+  for (const f of ["auth/login.html", "auth/mfa.html"]) { const h = fs.readFileSync(new URL(f, root), "utf8"); assert.match(h, /<link rel="stylesheet" href="\/auth\/fonts\.css">/, f); assert.match(h, /font-family:"Urbanist"/, f); }
   assert.ok(fs.existsSync(new URL("../design/tab-icons-source.png", root)), "the source artwork is kept");
 });
 

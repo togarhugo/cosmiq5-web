@@ -1,20 +1,19 @@
 /* Light / dark theme for Dive Manager (also used by the sign-in pages). Loaded in <head> so the right theme is set before anything is painted.
- * The choice is remembered on this device; until you choose, the phone's own light / dark setting is followed.
+ * The choice is remembered on this device; until you choose, the dark theme (the look of app.thmlab.org) is used.
  * Any element with the attribute data-theme-switch becomes the switch: left = light, right = dark. */
 (function () {
   "use strict";
   var KEY = "theme", root = document.documentElement;
   function saved() { try { var v = localStorage.getItem(KEY); return v === "light" || v === "dark" ? v : null; } catch (e) { return null; } }
   var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  function system() { return mq && mq.matches ? "dark" : "light"; }
+  function system() { return "dark"; }
   function apply(t) {
     root.setAttribute("data-theme", t);
-    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "dark" ? "#0d1117" : "#007bff");
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "dark" ? "#060a14" : "#007bff");
     var sw = document.querySelectorAll(".theme-switch"); for (var i = 0; i < sw.length; i++) sw[i].setAttribute("aria-checked", t === "dark" ? "true" : "false");
   }
   apply(saved() || system());
-  if (mq && mq.addEventListener) mq.addEventListener("change", function () { if (!saved()) apply(system()); });
-  function set(t) { try { localStorage.setItem(KEY, t); } catch (e) {} apply(t); try { document.dispatchEvent(new CustomEvent("themechange", { detail: t })); } catch (e) {} }
+    function set(t) { try { localStorage.setItem(KEY, t); } catch (e) {} apply(t); try { document.dispatchEvent(new CustomEvent("themechange", { detail: t })); } catch (e) {} }
   window.Theme = { get: function () { return root.getAttribute("data-theme"); }, set: set, toggle: function () { set(window.Theme.get() === "dark" ? "light" : "dark"); } };
 
   var CSS = ".theme-switch{position:relative;display:inline-block;width:62px;height:32px;min-height:32px;min-width:0;padding:0;border:0;border-radius:16px;cursor:pointer;background:#f1c40f;box-shadow:inset 0 1px 3px rgba(0,0,0,.25);transition:background .25s;-webkit-tap-highlight-color:transparent;vertical-align:middle}" +

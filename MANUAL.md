@@ -56,8 +56,8 @@ In Chrome use *Add to Home screen* / *Install app*. In Bluefy use its bookmark/h
 * A small green/amber/red **message at the bottom** confirms what just happened.
 
 * **Tab icons:** each tab has an icon beside its name (a dashboard for Overview, a book for Dive log, a tray with an arrow for Import, an ID card for Certificates, a suitcase for Trips, a watch for Device). They take the colour of the tab text, so they follow the light / dark theme.
-* **Fonts:** the app uses **Geist** for text and **Geist Mono** for numbers such as dive numbers, depths and times. Both fonts are part of the app (nothing is loaded from another website) and are under the SIL Open Font License.
-* **Light / dark switch** at the top left of every page on a laptop and at the bottom of the menu on a phone (also on the sign-in pages): **left = light, right = dark**. Until you use it, the app follows your phone's own light or dark setting; once you choose, your choice is remembered on that device. The map background and the dive charts follow the theme too.
+* **Fonts:** the app uses **Urbanist** (the font of app.thmlab.org) for text and **Geist Mono** for numbers such as dive numbers, depths and times. Both fonts are part of the app (nothing is loaded from another website) and are under the SIL Open Font License.
+* **Light / dark switch** at the top left of every page on a laptop and at the bottom of the menu on a phone (also on the sign-in pages): **left = light, right = dark**. The app starts in the **dark look of app.thmlab.org** (deep navy with soft colour glows, glass panels, pill buttons, sky-blue accent), whatever your phone's own setting is; once you choose light, your choice is remembered on that device. The map background and the dive charts follow the theme too.
 
 ---
 

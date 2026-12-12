@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-        <meta name="theme-color" content="#007bff" />
+        <meta name="theme-color" content="#060a14" />
         <meta name="color-scheme" content="light dark" />
         <script src="/auth/theme.js"></script>
         <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -14,7 +14,7 @@
         <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png" />
         <link rel="apple-touch-icon" href="apple-touch-icon.png" />
         <title>Dive Manager</title>
-        <link rel="preload" href="/auth/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href="/auth/fonts/Urbanist-Variable.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="stylesheet" href="/auth/fonts.css" />
         <link rel="stylesheet" href="/auth/theme.css" />
         <link rel="stylesheet" href="vendor/leaflet.css" />
@@ -29,7 +29,7 @@
                 --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
             }
             body {
-                font-family: var(--font, "Geist", -apple-system, sans-serif);
+                font-family: var(--font, "Urbanist", -apple-system, sans-serif);
                 background: var(--bg);
                 color: var(--text);
                 padding: 15px;
@@ -576,22 +576,24 @@
             .ov-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .ov-seg { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--bd-dee2e6); border-radius: 12px; background: var(--bg-f1f3f5); }
             .ov-seg button { border: 0; background: transparent; font-size: 14px; font-weight: 600; color: var(--tx-6c757d); min-height: 36px; padding: 0 14px; border-radius: 8px; } .ov-seg button.on { background: var(--bg-fff); color: var(--tx-212529); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
             .btn-main.ov-import { width: auto; margin: 0; min-height: 44px; padding: 0 16px; font-size: 14px; }
-            .ov-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; } .ov-k { margin: 0; } .ov-k .ov-v { font-family: var(--mono); font-size: 26px; font-weight: 700; margin: 6px 0 2px; white-space: nowrap; } .ov-v small { font-size: 16px; font-weight: 600; }
+            #summaryView { container: ov / inline-size; } #ovRecent { container: rl / inline-size; }
+            .ov-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; } .ov-kpis .ov-k:last-child { grid-column: 1 / -1; } .ov-k { margin: 0; min-width: 0; overflow: hidden; } .ov-k .ov-v { font-family: var(--mono); font-size: 23px; font-weight: 700; margin: 6px 0 2px; white-space: nowrap; } .ov-v small { font-size: 16px; font-weight: 600; }
             .ov-s { font-family: var(--mono); font-size: 11px; color: var(--tx-6c757d); text-transform: uppercase; letter-spacing: .03em; line-height: 1.4; } .ov-dup { font-size: 12px; margin: 0 2px 12px; }
             .ov-chip { display: inline-block; margin-top: 8px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; font-family: var(--mono); } .ov-chip.down { background: var(--bg-fff4e6); color: var(--tx-d9480f); } .ov-chip.up { background: var(--bg-ebfbee); color: var(--tx-2b8a3e); }
-            .ov-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; } .ov-main, .ov-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; } .ov-main > .card, .ov-side > .card { margin: 0; }
+            .ov-cols { display: flex; flex-direction: column; align-items: stretch; gap: 16px; } .ov-main, .ov-side { display: contents; } #sumDiver { order: 1; } #mapCard { order: 2; } #ovRecent { order: 3; } #sumReg { order: 4; } #sumRegHint { order: 5; } #ovYears { order: 6; } .ov-cols .card { margin: 0; }
             .ov-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; } .ov-row h3 { margin: 0; font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--tx-495057); } .ov-link { font-size: 14px; font-weight: 600; color: var(--tx-1864ab); }
-            .ov-rl { display: grid; grid-template-columns: 54px minmax(0, 1.6fr) 96px 90px 64px 52px 44px; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; color: inherit; border: 0; border-top: 1px solid var(--bd-e9ecef); border-radius: 0; padding: 12px 0; min-height: 56px; font: inherit; font-size: 14px; } .ov-rl:first-child { border-top: 0; }
-            .ov-rl .n { font-family: var(--mono); font-weight: 700; } .ov-rl .site b { display: block; font-weight: 600; } .ov-rl .site span { font-size: 11px; color: var(--tx-6c757d); letter-spacing: .04em; text-transform: uppercase; } .ov-rl .dt { color: var(--tx-6c757d); }
+            .ov-rl { display: grid; grid-template-columns: 44px minmax(0, 1fr) 76px; grid-template-areas: "n site depth" "n date time"; gap: 2px 10px; align-items: center; width: 100%; text-align: left; background: none; color: inherit; border: 0; border-top: 1px solid var(--bd-e9ecef); border-radius: 0; padding: 12px 0; min-height: 56px; font: inherit; font-size: 14px; } .ov-rl:first-child { border-top: 0; }
+            .ov-rl .n { font-family: var(--mono); font-weight: 700; } .ov-rl .site { min-width: 0; } .ov-rl .site b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ov-rl .site span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--tx-6c757d); letter-spacing: .04em; text-transform: uppercase; } .ov-rl .dt { color: var(--tx-6c757d); }
             .ov-rl .bar { height: 8px; border-radius: 4px; background: var(--bg-e9ecef); overflow: hidden; } .ov-rl .bar i { display: block; height: 100%; background: #228be6; border-radius: 4px; } .ov-rl .m { font-family: var(--mono); font-size: 13px; }
             .ov-others { margin-top: 12px; } .ov-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .ov-pills span { font-size: 12px; background: var(--bg-f1f3f5); border-radius: 12px; padding: 4px 10px; }
             .ov-bars { display: flex; align-items: flex-end; gap: 10px; height: 150px; margin-top: 14px; } .ov-bars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; } .ov-bars span { font-family: var(--mono); font-size: 12px; font-weight: 700; } .ov-bars i { display: block; width: 100%; border-radius: 6px 6px 0 0; background: #74c0fc; min-height: 3px; } .ov-bars .now i { background: #e8590c; }
             .ov-barlbl { display: flex; gap: 10px; margin-top: 6px; } .ov-barlbl span { flex: 1; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--tx-6c757d); }
-            @media (max-width: 1023px) {
-                .ov-kpis { grid-template-columns: 1fr 1fr; gap: 10px; } .ov-kpis .ov-k:last-child { grid-column: 1 / -1; } .ov-k .ov-v { font-size: 23px; } .ov-head .diver-name { font-size: 26px; }
-                .ov-cols { display: flex; flex-direction: column; align-items: stretch; } .ov-main, .ov-side { display: contents; } #sumDiver { order: 1; } #mapCard { order: 2; } #ovRecent { order: 3; } #sumReg { order: 4; } #sumRegHint { order: 5; } #ovYears { order: 6; }
-                .ov-rl { grid-template-columns: 44px minmax(0, 1fr) 76px; grid-template-areas: "n site depth" "n date time"; gap: 2px 10px; } .ov-rl .n { grid-area: n; } .ov-rl .site { grid-area: site; } .ov-rl .dt { grid-area: date; font-size: 12px; } .ov-rl .bar, .ov-rl .gas { display: none; } .ov-rl .d { grid-area: depth; text-align: right; } .ov-rl .t { grid-area: time; text-align: right; font-size: 12px; color: var(--tx-6c757d); }
-            }
+            .ov-rl .n { grid-area: n; } .ov-rl .site { grid-area: site; } .ov-rl .dt { grid-area: date; font-size: 12px; } .ov-rl .bar, .ov-rl .gas { display: none; } .ov-rl .d { grid-area: depth; text-align: right; } .ov-rl .t { grid-area: time; text-align: right; font-size: 12px; color: var(--tx-6c757d); } .ov-rl .m { white-space: nowrap; }
+            /* The Overview is laid out by the width of its own area (not the screen): with the sidebar open a laptop gives it less room than a tablet. */
+            @container ov (min-width: 540px) { .ov-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } .ov-kpis .ov-k { grid-column: span 2; } .ov-kpis .ov-k:nth-child(n+4) { grid-column: span 3; } }
+            @container ov (min-width: 900px) { .ov-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; } .ov-kpis .ov-k, .ov-kpis .ov-k:nth-child(n+4) { grid-column: auto; } .ov-k .ov-v { font-size: clamp(20px, 2.5cqi, 26px); } .ov-head .diver-name { font-size: 30px; } }
+            @container ov (min-width: 1000px) { .ov-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } .ov-main, .ov-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; } .ov-main > .card, .ov-side > .card { margin: 0; } #sumDiver, #mapCard, #ovRecent, #sumReg, #sumRegHint, #ovYears { order: 0; } }
+            @container rl (min-width: 640px) { .ov-rl { grid-template-columns: 54px minmax(0, 1.6fr) 112px 90px 70px 56px 48px; grid-template-areas: none; gap: 10px; } .ov-rl .n, .ov-rl .site, .ov-rl .dt, .ov-rl .d, .ov-rl .t { grid-area: auto; } .ov-rl .dt { font-size: inherit; } .ov-rl .bar, .ov-rl .gas { display: block; } .ov-rl .d, .ov-rl .t { text-align: left; font-size: 13px; color: inherit; } }
             /* ---------- Trips ---------- */
             .ti-trips { --ti: url(/auth/icon-trips.png); }
             .menu-btn { display: none; position: absolute; left: 0; top: 0; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 12px; background: var(--bg-e9ecef); color: var(--tx-212529); align-items: center; justify-content: center; z-index: 2; }
@@ -639,7 +641,7 @@
                 #shell { display: grid; grid-template-columns: 268px minmax(0, 1fr); min-height: 100vh; }
                 #side { display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; box-sizing: border-box; overflow-y: auto; padding: 24px 16px 14px; background: var(--bg-fff); border-right: 1px solid var(--bd-dee2e6); }
                 #side header { display: contents; }
-                #side .brand { order: 0; text-align: left; margin: 0 0 22px 6px; } #side .brand .logo { width: 150px; height: auto; }
+                #side .brand { order: 0; text-align: left; margin: 0 0 22px 6px; } #side .brand .logo { width: 196px; height: auto; }
                 #side .nav { order: 1; flex-direction: column; gap: 4px; margin: 0 0 18px; overflow: visible; }
                 #side .nav > button { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 11px 14px; font-size: 15px; text-align: left; border-radius: 10px; }
                 #side .nav .ti { width: 24px; height: 24px; flex: none; }
@@ -663,6 +665,11 @@
             }
             @media (max-width: 380px) { .stats { grid-template-columns: repeat(2, 1fr); } }
             #accountView input[type="password"], #accountView input[inputmode] { box-sizing: border-box; min-height: 44px; font-size: 16px; }
+            /* ---------- shared look with app.thmlab.org: rounder panels, pill buttons, Urbanist ---------- */
+            .card { border-radius: 20px; padding: 18px; } .card h3 { letter-spacing: .01em; }
+            .btn-main { border-radius: 999px; } .tabs { border-radius: 16px; } .tab { border-radius: 12px; } .nav > button { border-radius: 14px; } #side .nav > button { border-radius: 14px; }
+            details.year { border-radius: 20px; } .dive { border-radius: 16px; } details.mbox { border-radius: 16px; } .subcard { border-radius: 14px; } .ov-seg { border-radius: 999px; } .ov-seg button { border-radius: 999px; }
+            h1.brand { margin-bottom: 4px; }
         </style>
     </head>
     <body>
@@ -671,7 +678,7 @@
         <header>
             <button id="menuBtn" class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mainNav"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
             <div class="theme-slot" data-theme-switch></div>
-            <h1 class="brand"><img class="logo logo-light" src="/auth/logo-light.png" alt="Dive Manager" width="176" height="78"><img class="logo logo-dark" src="/auth/logo-dark.png" alt="Dive Manager" width="176" height="78" loading="lazy"></h1>
+            <h1 class="brand"><img class="logo logo-light" src="/auth/logo-light.png" alt="Dive Manager" width="176" height="43"><img class="logo logo-dark" src="/auth/logo-dark.png" alt="Dive Manager" width="176" height="43" loading="lazy"></h1>
             <div id="status" class="status">Disconnected</div>
             <button id="acctBtn" class="avatar" type="button" aria-label="Account" onclick="showView('account')"><img id="acctImg" alt="" hidden /><span id="acctIcon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" fill="currentColor"/></svg></span><span class="acct-label">Account</span></button>
         </header>
