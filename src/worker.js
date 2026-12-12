@@ -65,6 +65,7 @@ export default {
     if (env.CANONICAL_HOST && url.hostname !== env.CANONICAL_HOST && String(env.LEGACY_HOSTS || "").split(",").map((h) => h.trim()).filter(Boolean).includes(url.hostname))
       return Response.redirect("https://" + env.CANONICAL_HOST + url.pathname + url.search, 307);
 
+    if (url.pathname === "/favicon.ico") return serveAsset(request, "/auth/favicon.ico");                     // browsers ask for this by themselves, signed in or not
     // The read-only API for other tools: authenticated by a key in a header (never a cookie), so it comes before the cookie checks below.
     if (url.pathname === "/api/v1" || url.pathname.startsWith("/api/v1/")) return handleApiV1(request, url, env);
     if (url.pathname === "/mcp" || url.pathname === "/mcp/") return handleMcp(request, env);                          // MCP server: also keyed, no cookies
