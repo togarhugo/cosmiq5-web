@@ -12,7 +12,7 @@ const GOOGLE_PIC = /^https:\/\/lh[0-9]+\.googleusercontent\.com\/[A-Za-z0-9_\/.:
 export async function saveGooglePicture(env, email, picture, fetchFn = fetch) {
   try {
     if (typeof picture !== "string" || picture.length > 600 || !GOOGLE_PIC.test(picture)) return false;
-    const res = await fetchFn(picture.replace(/=[A-Za-z0-9-]+$/, "") + "=s256-c-rj", { signal: AbortSignal.timeout(3000), redirect: "error" });
+    const res = await fetchFn(picture.replace(/=[A-Za-z0-9-]+$/, "") + "=s256-c-rj", { signal: AbortSignal.timeout(3000), redirect: "manual" });  // Workers has no "error" mode (it throws): "manual" returns any redirect as-is and res.ok is then false
     if (!res.ok || Number(res.headers.get("content-length") || 0) > 150_000) return false;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.length < 100 || buf.length > 100_000 || !(buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff)) return false;

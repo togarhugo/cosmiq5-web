@@ -210,7 +210,7 @@ test("regulator service: last service month, two reminder limits and a history; 
 
 test("Google profile picture: copied at sign-in from Google's image host only, shown until you upload your own, back again when you remove yours", async () => {
   const { env, me, other } = await two(); const jpeg = new Uint8Array(pad(JPEG, 4000)); const asked = [];
-  const stub = (bytes = jpeg, status = 200, headers = {}) => async (url, init) => { asked.push(String(url)); assert.equal(init.redirect, "error"); return new Response(bytes, { status, headers }); };
+  const stub = (bytes = jpeg, status = 200, headers = {}) => async (url, init) => { asked.push(String(url)); assert.equal(init.redirect, "manual"); return new Response(bytes, { status, headers }); };
   const P = "https://lh3.googleusercontent.com/a/ACg8ocJabc-123_xyz=s96-c";
   // only Google's own image host, https, plain characters
   for (const bad of ["http://lh3.googleusercontent.com/a/x", "https://evil.example/a/x", "https://lh3.googleusercontent.com.evil.example/a/x", "https://lh3.googleusercontent.com/a/x?y=1", "https://localhost/a", "", null, 5, "https://lh3.googleusercontent.com/" + "a".repeat(700)])
@@ -222,7 +222,7 @@ test("Google profile picture: copied at sign-in from Google's image host only, s
   assert.equal(p.avatar, "data:image/jpeg;base64," + b64(jpeg)); assert.equal(p.avatarSource, "google"); assert.equal(p.hasGoogleAvatar, true);
   assert.equal((await (await send(env, other, "GET", "/api/profile")).json()).avatar, null, "private to the person");
   // wrong content, too big, failing or slow downloads: no picture, no error
-  for (const f of [stub(new Uint8Array(pad(PNG, 4000))), stub(new Uint8Array(pad(JPEG, 120000))), stub(jpeg, 404), stub(jpeg, 200, { "content-length": "900000" }), stub(new Uint8Array(pad(JPEG, 50))), async () => { throw new Error("offline"); }])
+  for (const f of [stub(new Uint8Array(pad(PNG, 4000))), stub(new Uint8Array(pad(JPEG, 120000))), stub(jpeg, 404), stub(jpeg, 302, { location: "https://evil.example/x" }), stub(jpeg, 200, { "content-length": "900000" }), stub(new Uint8Array(pad(JPEG, 50))), async () => { throw new Error("offline"); }])
     assert.equal(await saveGooglePicture(env, "other@example.com", P, f), false);
   assert.equal((await (await send(env, other, "GET", "/api/profile")).json()).avatar, null);
   // your own picture wins; removing it brings the Google one back; a new Google sign-in refreshes only the Google copy
