@@ -332,3 +332,20 @@ test("dive notes and buddy: saved per dive, cleaned, validated, private to each 
   await post(env, "/api/dives", { dives: [raw("cccccccccccc", "2025-04-01T09:00:00")] }, { cookie: me }); await notes(me, [{ fingerprint: "cccccccccccc", note: "Secret", buddy: "Me" }]);
   await post(env, "/api/share/copy", { to: "other@example.com" }, { cookie: me }); const copy = (await get(other)).dives.find((d) => d.fingerprint === "cccccccccccc"); assert.equal(copy.note, "", "the note is not copied"); assert.equal(copy.buddy, "");
 });
+
+test("Google sign-in copies the Google profile picture into the profile (and still signs in when the picture cannot be fetched)", async () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(600).fill(7)]);
+  for (const ok of [true, false]) {
+    const env = makeEnv(); const l = await beginLogin(env); const real = globalThis.fetch; const urls = [];
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith("https://lh3.googleusercontent.com/")) { urls.push(String(url)); if (!ok) throw new Error("offline"); return new Response(jpeg, { status: 200 }); }
+      assert.equal(String(url), "https://oauth2.googleapis.com/token"); const form = new URLSearchParams(init.body);
+      return new Response(JSON.stringify({ id_token: `h.${b64(goodClaims(l.nonce, { picture: "https://lh3.googleusercontent.com/a/abc=s96-c" })(form))}.s` }), { status: 200 });
+    };
+    let res; try { res = await callback(env, l); } finally { globalThis.fetch = real; }
+    assert.equal(res.status, 302, "signed in either way"); const cookie = "dc_session=" + cookieOf(res, "dc_session");
+    const p = await (await call(env, "/api/profile", { headers: { cookie } })).json();
+    assert.deepEqual(urls, ["https://lh3.googleusercontent.com/a/abc=s256-c"]);
+    assert.equal(p.avatar, ok ? "data:image/jpeg;base64," + Buffer.from(jpeg).toString("base64") : null); assert.equal(p.avatarSource, ok ? "google" : null);
+  }
+});

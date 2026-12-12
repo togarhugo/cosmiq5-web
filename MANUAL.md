@@ -273,7 +273,7 @@ The clock cannot be read back, so its message is *"Clock set to HH:MM:SS (phone 
 Tap your **profile icon**. Sections open and close with a tap.
 
 ### Profile picture
-**Upload picture**: pick a photo, it is cropped to a square and stored in your account. **Remove** deletes it. Below it, **Your name** (shown on the Overview; your Google name is suggested, tap **Save** to keep a name of your own).
+When you sign in with **Google**, your **Google profile picture** is used as your avatar automatically (it is copied when you sign in, so a new Google photo shows up the next time you sign in with Google). **Upload picture**: pick a photo of your own, it is cropped to a square and stored in your account; it replaces the Google picture. **Use Google picture** (shown when you have uploaded your own) removes yours and brings the Google picture back; with no Google picture, **Remove** just deletes yours. Below it, **Your name** (shown on the Overview; your Google name is suggested, tap **Save** to keep a name of your own).
 
 ### Change password
 * **Email login off**: *Set up email login* (see [section 1](#turning-on-email-sign-in-first-time)).

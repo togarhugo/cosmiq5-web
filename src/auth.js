@@ -1,6 +1,7 @@
 // Google sign-in inside the Worker (authorization-code flow + PKCE), signed session cookie.
 // Same pattern as the other thmlab apps. Fails closed when anything is unconfigured.
 
+import { saveGooglePicture } from "./account-data.js";
 const enc = new TextEncoder(), dec = new TextDecoder();
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -124,6 +125,7 @@ async function finishLogin(request, url, env) {
   const email = String(claims.email || "").toLowerCase();
   if (!email || claims.email_verified !== true) return page("Sign-in failed", "Your Google email is not verified.", [clear]);
   if (!allowedEmails(env).includes(email)) return page("Access denied", `${email} is not allowed to use this app.`, [clear], 403);
+  await saveGooglePicture(env, email, claims.picture);                                       // the Google profile picture becomes the avatar until they upload their own
   return redirect("/", await issueSession(env, { email, name: claims.name, amr: "google" }));
 }
 

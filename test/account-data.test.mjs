@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { call, googleSession, makeEnv, post } from "./harness.mjs";
+import { saveGooglePicture } from "../src/account-data.js";
 
 const b64 = (bytes) => Buffer.from(bytes).toString("base64");
 const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1], PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
@@ -17,7 +18,7 @@ test("everything in the account area needs a signed-in user", async () => {
 
 test("profile picture: only small JPEGs; replace, read back, remove; private per user", async () => {
   const { env, me, other } = await two(); const url = "data:image/jpeg;base64,";
-  assert.deepEqual(await (await send(env, me, "GET", "/api/profile")).json(), { avatar: null, fullName: "", latestCertId: "", dan: { number: "", plan: "", validUntil: "" } });
+  assert.deepEqual(await (await send(env, me, "GET", "/api/profile")).json(), { avatar: null, avatarSource: null, hasGoogleAvatar: false, fullName: "", latestCertId: "", dan: { number: "", plan: "", validUntil: "" } });
   const good = url + b64(pad(JPEG, 3000));
   assert.equal((await send(env, me, "PUT", "/api/profile/avatar", { dataUrl: good })).status, 200);
   assert.equal((await (await send(env, me, "GET", "/api/profile")).json()).avatar, good);
@@ -205,4 +206,33 @@ test("regulator service: last service month, two reminder limits and a history; 
   assert.equal(await get(other), null); assert.equal((await put({ ...reg, serviced: "2024-01" }, other)).status, 200); assert.equal((await get(other)).serviced, "2024-01"); assert.equal((await get()).serviced, "2026-03", "mine is not touched by theirs");
   assert.equal((await send(env, me, "DELETE", "/api/regulator")).status, 200); assert.equal(await get(), null); assert.equal((await put(reg)).status, 200); assert.deepEqual([(await get()).serviced, (await get()).limitDives, (await get()).limitMonths], ["", 90, 12], "a new regulator starts from the defaults");
   assert.equal((await put(full, null)).status, 401, "signed-out");
+});
+
+test("Google profile picture: copied at sign-in from Google's image host only, shown until you upload your own, back again when you remove yours", async () => {
+  const { env, me, other } = await two(); const jpeg = new Uint8Array(pad(JPEG, 4000)); const asked = [];
+  const stub = (bytes = jpeg, status = 200, headers = {}) => async (url, init) => { asked.push(String(url)); assert.equal(init.redirect, "error"); return new Response(bytes, { status, headers }); };
+  const P = "https://lh3.googleusercontent.com/a/ACg8ocJabc-123_xyz=s96-c";
+  // only Google's own image host, https, plain characters
+  for (const bad of ["http://lh3.googleusercontent.com/a/x", "https://evil.example/a/x", "https://lh3.googleusercontent.com.evil.example/a/x", "https://lh3.googleusercontent.com/a/x?y=1", "https://localhost/a", "", null, 5, "https://lh3.googleusercontent.com/" + "a".repeat(700)])
+    assert.equal(await saveGooglePicture(env, "me@example.com", bad, stub()), false, String(bad).slice(0, 50));
+  assert.deepEqual(asked, [], "nothing was fetched for a refused address");
+  // a good one: the 256 px variant is requested, stored, and returned as the avatar
+  assert.equal(await saveGooglePicture(env, "me@example.com", P, stub()), true); assert.deepEqual(asked, ["https://lh3.googleusercontent.com/a/ACg8ocJabc-123_xyz=s256-c"]);
+  let p = await (await send(env, me, "GET", "/api/profile")).json();
+  assert.equal(p.avatar, "data:image/jpeg;base64," + b64(jpeg)); assert.equal(p.avatarSource, "google"); assert.equal(p.hasGoogleAvatar, true);
+  assert.equal((await (await send(env, other, "GET", "/api/profile")).json()).avatar, null, "private to the person");
+  // wrong content, too big, failing or slow downloads: no picture, no error
+  for (const f of [stub(new Uint8Array(pad(PNG, 4000))), stub(new Uint8Array(pad(JPEG, 120000))), stub(jpeg, 404), stub(jpeg, 200, { "content-length": "900000" }), stub(new Uint8Array(pad(JPEG, 50))), async () => { throw new Error("offline"); }])
+    assert.equal(await saveGooglePicture(env, "other@example.com", P, f), false);
+  assert.equal((await (await send(env, other, "GET", "/api/profile")).json()).avatar, null);
+  // your own picture wins; removing it brings the Google one back; a new Google sign-in refreshes only the Google copy
+  const mine = "data:image/jpeg;base64," + b64(pad(JPEG, 3000));
+  await send(env, me, "PUT", "/api/profile/avatar", { dataUrl: mine });
+  p = await (await send(env, me, "GET", "/api/profile")).json(); assert.equal(p.avatar, mine); assert.equal(p.avatarSource, "own"); assert.equal(p.hasGoogleAvatar, true);
+  const newer = new Uint8Array(pad(JPEG, 5000)); assert.equal(await saveGooglePicture(env, "me@example.com", P, stub(newer)), true);
+  assert.equal((await (await send(env, me, "GET", "/api/profile")).json()).avatar, mine, "an uploaded picture is not replaced by a Google sign-in");
+  const del = await (await send(env, me, "DELETE", "/api/profile/avatar")).json(); assert.equal(del.avatar, "data:image/jpeg;base64," + b64(newer)); assert.equal(del.avatarSource, "google");
+  p = await (await send(env, me, "GET", "/api/profile")).json(); assert.equal(p.avatarSource, "google");
+  // someone who never signed in with Google: removing their picture leaves none
+  await send(env, other, "PUT", "/api/profile/avatar", { dataUrl: mine }); const d2 = await (await send(env, other, "DELETE", "/api/profile/avatar")).json(); assert.equal(d2.avatar, null); assert.equal(d2.avatarSource, null);
 });

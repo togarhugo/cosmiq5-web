@@ -48,7 +48,8 @@ CREATE TABLE IF NOT EXISTS auth_attempts ( -- failed-login counters (per email a
 -- it only validates the first bytes and hands the text back to the browser.
 CREATE TABLE IF NOT EXISTS profiles (
   user_email TEXT PRIMARY KEY,
-  avatar     TEXT,                              -- "data:image/jpeg;base64,..." (256x256), NULL = none
+  avatar     TEXT,                              -- the person's own picture: "data:image/jpeg;base64,..." (256x256), NULL = none
+  google_avatar TEXT,                           -- their Google picture (same format), copied at each Google sign-in; shown when avatar is NULL
   full_name  TEXT NOT NULL DEFAULT '',          -- shown on the Summary
   dan_number TEXT NOT NULL DEFAULT '',          -- DAN member number
   dan_plan   TEXT NOT NULL DEFAULT '',          -- membership / plan name
