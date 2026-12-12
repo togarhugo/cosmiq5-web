@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-        <meta name="theme-color" content="#007bff" />
+        <meta name="theme-color" content="#060a14" />
         <meta name="color-scheme" content="light dark" />
         <script src="/auth/theme.js"></script>
         <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -14,7 +14,7 @@
         <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png" />
         <link rel="apple-touch-icon" href="apple-touch-icon.png" />
         <title>Dive Manager</title>
-        <link rel="preload" href="/auth/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href="/auth/fonts/Urbanist-Variable.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="stylesheet" href="/auth/fonts.css" />
         <link rel="stylesheet" href="/auth/theme.css" />
         <link rel="stylesheet" href="vendor/leaflet.css" />
@@ -29,7 +29,7 @@
                 --mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
             }
             body {
-                font-family: var(--font, "Geist", -apple-system, sans-serif);
+                font-family: var(--font, "Urbanist", -apple-system, sans-serif);
                 background: var(--bg);
                 color: var(--text);
                 padding: 15px;
@@ -314,9 +314,9 @@
             .btn-main:disabled { opacity: .5; }
             .bar { height: 6px; background: var(--bg-e9ecef); border-radius: 3px; overflow: hidden; margin: 8px 0 4px; }
             #diveBar { height: 100%; width: 0; background: var(--green); transition: width .2s; }
-            details.dive { background: var(--bg-fff); border-radius: 12px; margin-bottom: 8px; box-shadow: 0 2px 5px rgba(0,0,0,.05); }
-            details.dive summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 12px; min-height: 44px; cursor: pointer; flex-wrap: wrap; }
-            details.dive summary::-webkit-details-marker { display: none; }
+            .dive { display: flex; flex-wrap: wrap; align-items: center; background: var(--bg-fff); border-radius: 12px; margin-bottom: 8px; box-shadow: 0 2px 5px rgba(0,0,0,.05); }
+            .dive-open { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; min-height: 44px; text-align: left; background: none; color: inherit; border: 0; border-radius: 12px; font: inherit; cursor: pointer; width: auto; }
+            .dive-open:hover { background: var(--bg-f8f9fa); } .dive .del-trash { margin: 0 6px 0 0; } .dive .del-row { flex: 1 0 100%; margin: 0 12px 12px; }
             .dive-date { font-weight: 600; font-size: 14px; }
             .dive-meta { margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--tx-495057); }
             .dive-mode { font-size: 11px; text-transform: uppercase; padding: 2px 8px; border-radius: 10px; background: var(--bg-e3f2fd); color: var(--tx-0b5ed7); }
@@ -468,6 +468,11 @@
             .maplegend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--tx-6c757d); margin: 2px 0 4px; }
             .maplegend .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
             .kind-scuba-dot { background: #228be6; } .kind-freedive-dot { background: #12b886; } .kind-both-dot { background: linear-gradient(90deg, #228be6 50%, #12b886 50%); }
+            .scopeopt { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--bd-ced4da); border-radius: 10px; margin-top: 6px; background: var(--bg-fff); cursor: pointer; } .scopeopt.on { border-color: var(--bd-339af0); background: var(--bg-e7f5ff); }
+            .scopeopt input { width: 20px; height: 20px; min-height: 0; margin: 1px 0 0; flex: none; } .scopeopt b { display: block; font-size: 14px; } .scopeopt .muted { display: block; font-size: 12px; }
+            #mcpCard .apiline code, #mcpCard .apiline pre { overflow-wrap: anywhere; word-break: break-all; white-space: pre-wrap; font-size: 12px; } #mcpCard .apiline .btn-set { flex: none; }
+            .mcpcan { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .mcpcan div { background: var(--bg-f1f3f5); border-radius: 8px; padding: 7px 9px; font-size: 12.5px; } .mcpcan b { display: block; font-size: 13px; }
+            .mcpask { font-size: 13px; background: var(--bg-fff4e6); border-radius: 8px; padding: 8px 10px; margin-top: 8px; } .kscope { flex: none; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--bg-e7f5ff); color: var(--tx-1864ab); } .kscope.all { background: var(--bg-ebfbee); color: var(--tx-2b8a3e); }
             .apiline { display: flex; gap: 8px; align-items: flex-start; } .apiline code, .apiline pre { flex: 1; min-width: 0; margin: 0; }
             #apiDocs code { font-family: var(--mono); font-size: 12.5px; background: var(--bg-f1f3f5); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
             #apiDocs pre { font-family: var(--mono); font-size: 12px; background: var(--bg-f1f3f5); padding: 8px 10px; border-radius: 8px; overflow-x: auto; white-space: pre; } #apiDocs pre.apiexample { margin: 8px 0 0; max-height: 220px; }
@@ -536,6 +541,59 @@
             .devchip { font-size: 11px; font-weight: 600; color: var(--tx-495057); background: var(--bg-e9ecef); border-radius: 10px; padding: 2px 8px; margin-left: 6px; white-space: nowrap; } .devchip.shared { color: var(--tx-1864ab); background: var(--bg-e7f5ff); }
             .srclist { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; } .srcbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 12px 14px; background: var(--bg-f1f3f5); color: var(--tx-212529); border-radius: 10px; font-size: 15px; } .srcbtn span { font-size: 12px; }
             .linkbtn { background: none; color: var(--tx-1864ab); font-size: 13px; font-weight: 600; padding: 8px 4px; min-height: 36px; } #srcAddRow { margin: -2px 0 10px; }
+            /* ---------- the dive page ---------- */
+            #diveView { max-width: 1180px; min-width: 0; } #diveView section, #diveView .dc-side { min-width: 0; }
+            .dc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; } .dc-back { font-size: 15px; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; } .dc-nav { display: flex; gap: 8px; }
+            #diveView .btn { border: 1px solid var(--bd-ced4da); background: var(--bg-fff); color: var(--tx-212529); border-radius: 10px; font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; }
+            #diveView .btn.sq { width: 44px; padding: 0; justify-content: center; } #diveView .btn.pri { background: var(--blue, #007bff); color: #fff; border-color: transparent; } #diveView .btn[disabled] { opacity: .4; cursor: default; }
+            #diveView svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+            .dc-title h1 { margin: 4px 0 4px; font-size: 30px; line-height: 1.1; } .dc-meta { font-size: 12.5px; letter-spacing: .03em; color: var(--tx-6c757d); line-height: 1.6; text-transform: uppercase; }
+            #diveView .cap { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--tx-6c757d); font-weight: 600; } #diveView h2 { margin: 0; font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--tx-495057); font-weight: 700; }
+            .dc-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; } .dc-fig .dc-v { font-family: var(--mono); font-size: 28px; font-weight: 700; margin: 6px 0 2px; white-space: nowrap; } .dc-fig .dc-v small { font-size: 17px; font-weight: 600; } .dc-s { font-family: var(--mono); font-size: 11px; color: var(--tx-6c757d); text-transform: uppercase; letter-spacing: .03em; }
+            .dc-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; } .dc-side { display: flex; flex-direction: column; gap: 16px; }
+            .dc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; } .dc-sers { display: flex; gap: 6px; overflow-x: auto; }
+            .dc-ser { flex: none; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--bd-ced4da); background: var(--bg-fff); color: var(--tx-495057); font-size: 14px; font-weight: 600; display: flex; gap: 8px; align-items: center; } .dc-ser.on { background: var(--bg-e7f5ff); border-color: var(--bd-339af0); color: var(--tx-1864ab); } .dc-ser[disabled] { border-style: dashed; color: var(--tx-868e96); background: transparent; }
+            .dc-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+            .dc-read { display: flex; justify-content: space-between; gap: 8px; min-height: 42px; align-items: center; margin: 0 0 6px; padding: 8px 12px; border-radius: 10px; background: var(--bg-f1f3f5); font-size: 14px; font-weight: 700; } .dc-rd { color: #007bff; } .dc-rt { color: #e67700; } .dc-ra { color: var(--tx-495057); }
+            .dc-chart { width: 100%; } svg.dc-svg { display: block; width: 100%; height: auto; touch-action: pan-y; -webkit-user-select: none; user-select: none; } svg.dc-svg:focus-visible { outline: 2px solid #339af0; outline-offset: 2px; border-radius: 6px; }
+            .dc-lbl { font-family: var(--mono); font-size: 11px; fill: var(--tx-6c757d); } .dc-tl { fill: #e67700; } .dc-gl { stroke: var(--bd-e9ecef); stroke-width: 1; } .dc-axis { stroke: var(--bd-adb5bd); stroke-width: 1; } .dc-gap { fill: var(--bd-adb5bd); opacity: .25; }
+            .dc-area { fill: #007bff; fill-opacity: .14; } .dc-line { stroke: #007bff; stroke-width: 2.4; stroke-linejoin: round; } .dc-temp { stroke: #e67700; stroke-width: 1.6; stroke-dasharray: 5 4; } .dc-fast { stroke: #e03131; stroke-width: 3; stroke-linecap: round; }
+            .dc-stop { fill: #2b8a3e; fill-opacity: .18; stroke: #2b8a3e; stroke-opacity: .6; stroke-dasharray: 3 2; } .dc-stoplbl { font-family: var(--mono); font-size: 11px; font-weight: 700; fill: #2b8a3e; } .dc-cur { stroke: #e8590c; stroke-width: 1.6; } .dc-curdot { fill: #e8590c; stroke: #fff; stroke-width: 2; }
+            .dc-ctrl { display: flex; align-items: center; gap: 10px; margin-top: 8px; } .dc-spd { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--bd-dee2e6); border-radius: 10px; background: var(--bg-f1f3f5); } .dc-sp { min-width: 38px; min-height: 34px; border: 0; border-radius: 7px; background: transparent; font-family: var(--mono); font-size: 13px; color: var(--tx-6c757d); padding: 0; } .dc-sp.on { background: var(--bg-fff); color: var(--tx-212529); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+            .dc-slide { flex: 1; min-width: 50px; width: auto; min-height: 0; accent-color: #e8590c; } .dc-time { font-size: 13px; white-space: nowrap; }
+            .dc-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; } .dc-fact { background: var(--bg-f8f9fa); border: 1px solid var(--bd-e9ecef); border-radius: 12px; padding: 12px; } .dc-fv { font-size: 16px; font-weight: 700; margin-top: 6px; } .dc-fn { font-size: 12px; margin-top: 2px; }
+            .dc-kv { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; border-top: 1px solid var(--bd-e9ecef); font-size: 14px; } .dc-kv span:first-child { color: var(--tx-6c757d); } .dc-kv span:last-child { text-align: right; } .dc-gear h2 { margin-bottom: 8px; } .dc-gear .loc1 { margin-bottom: 4px; } .dc-gear details.tech { margin-top: 6px; }
+            .dc-nh { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; } .dc-chip { border: 1px solid var(--bd-ced4da); border-radius: 999px; padding: 4px 12px; font-size: 13px; background: none; color: var(--tx-6c757d); min-height: 32px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .dc-note { white-space: pre-wrap; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; } .dc-note0 { font-size: 14px; line-height: 1.5; } .dc-edit { display: flex; gap: 8px; margin: 8px 0; } #diveView textarea.fld { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 9px 10px; border: 1px solid var(--bd-ced4da); border-radius: 8px; background: var(--bg-fff); color: var(--tx-212529); resize: vertical; } #dcNoteEdit { flex-direction: column; } .dc-edit-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .dc-count { font-size: 12px; }
+            .dc-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap; } .dc-del { display: inline-flex; align-items: center; gap: 6px; width: auto; height: auto; min-height: 44px; margin: 0; padding: 0 8px; opacity: 1; } .dc-del span { font-size: 14px; text-decoration: underline; }
+            #diveView .del-row { margin: 12px 0 0; }
+            @media (max-width: 1023px) { .dc-figs { grid-template-columns: 1fr 1fr; gap: 10px; } .dc-fig .dc-v { font-size: 24px; } .dc-grid { grid-template-columns: minmax(0, 1fr); } .dc-facts { grid-template-columns: 1fr 1fr; } .dc-title h1 { font-size: 26px; } }
+            /* ---------- the Overview ---------- */
+            #summaryView { max-width: 1280px; }
+            .ov-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; } .ov-headtxt { min-width: 0; flex: 1 1 260px; }
+            .ov-cap { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--tx-6c757d); font-weight: 600; }
+            .ov-head .diver-name { font-size: 30px; margin: 4px 0 4px; line-height: 1.1; overflow-wrap: anywhere; } .ov-sub { font-size: 13px; color: var(--tx-6c757d); letter-spacing: .02em; line-height: 1.5; }
+            .ov-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .ov-seg { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--bd-dee2e6); border-radius: 12px; background: var(--bg-f1f3f5); }
+            .ov-seg button { border: 0; background: transparent; font-size: 14px; font-weight: 600; color: var(--tx-6c757d); min-height: 36px; padding: 0 14px; border-radius: 8px; } .ov-seg button.on { background: var(--bg-fff); color: var(--tx-212529); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+            .btn-main.ov-import { width: auto; margin: 0; min-height: 44px; padding: 0 16px; font-size: 14px; }
+            #summaryView { container: ov / inline-size; } #ovRecent { container: rl / inline-size; }
+            .ov-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; } .ov-kpis .ov-k:last-child { grid-column: 1 / -1; } .ov-k { margin: 0; min-width: 0; overflow: hidden; } .ov-k .ov-v { font-family: var(--mono); font-size: 23px; font-weight: 700; margin: 6px 0 2px; white-space: nowrap; } .ov-v small { font-size: 16px; font-weight: 600; }
+            .ov-s { font-family: var(--mono); font-size: 11px; color: var(--tx-6c757d); text-transform: uppercase; letter-spacing: .03em; line-height: 1.4; } .ov-dup { font-size: 12px; margin: 0 2px 12px; }
+            .ov-chip { display: inline-block; margin-top: 8px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; font-family: var(--mono); } .ov-chip.down { background: var(--bg-fff4e6); color: var(--tx-d9480f); } .ov-chip.up { background: var(--bg-ebfbee); color: var(--tx-2b8a3e); }
+            .ov-cols { display: flex; flex-direction: column; align-items: stretch; gap: 16px; } .ov-main, .ov-side { display: contents; } #sumDiver { order: 1; } #mapCard { order: 2; } #ovRecent { order: 3; } #sumReg { order: 4; } #sumRegHint { order: 5; } #ovYears { order: 6; } .ov-cols .card { margin: 0; }
+            .ov-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; } .ov-row h3 { margin: 0; font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--tx-495057); } .ov-link { font-size: 14px; font-weight: 600; color: var(--tx-1864ab); }
+            .ov-rl { display: grid; grid-template-columns: 44px minmax(0, 1fr) 76px; grid-template-areas: "n site depth" "n date time"; gap: 2px 10px; align-items: center; width: 100%; text-align: left; background: none; color: inherit; border: 0; border-top: 1px solid var(--bd-e9ecef); border-radius: 0; padding: 12px 0; min-height: 56px; font: inherit; font-size: 14px; } .ov-rl:first-child { border-top: 0; }
+            .ov-rl .n { font-family: var(--mono); font-weight: 700; } .ov-rl .site { min-width: 0; } .ov-rl .site b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ov-rl .site span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--tx-6c757d); letter-spacing: .04em; text-transform: uppercase; } .ov-rl .dt { color: var(--tx-6c757d); }
+            .ov-rl .bar { height: 8px; border-radius: 4px; background: var(--bg-e9ecef); overflow: hidden; } .ov-rl .bar i { display: block; height: 100%; background: #228be6; border-radius: 4px; } .ov-rl .m { font-family: var(--mono); font-size: 13px; }
+            .ov-others { margin-top: 12px; } .ov-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .ov-pills span { font-size: 12px; background: var(--bg-f1f3f5); border-radius: 12px; padding: 4px 10px; }
+            .ov-bars { display: flex; align-items: flex-end; gap: 10px; height: 150px; margin-top: 14px; } .ov-bars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; } .ov-bars span { font-family: var(--mono); font-size: 12px; font-weight: 700; } .ov-bars i { display: block; width: 100%; border-radius: 6px 6px 0 0; background: #74c0fc; min-height: 3px; } .ov-bars .now i { background: #e8590c; }
+            .ov-barlbl { display: flex; gap: 10px; margin-top: 6px; } .ov-barlbl span { flex: 1; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--tx-6c757d); }
+            .ov-rl .n { grid-area: n; } .ov-rl .site { grid-area: site; } .ov-rl .dt { grid-area: date; font-size: 12px; } .ov-rl .bar, .ov-rl .gas { display: none; } .ov-rl .d { grid-area: depth; text-align: right; } .ov-rl .t { grid-area: time; text-align: right; font-size: 12px; color: var(--tx-6c757d); } .ov-rl .m { white-space: nowrap; }
+            /* The Overview is laid out by the width of its own area (not the screen): with the sidebar open a laptop gives it less room than a tablet. */
+            @container ov (min-width: 540px) { .ov-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } .ov-kpis .ov-k { grid-column: span 2; } .ov-kpis .ov-k:nth-child(n+4) { grid-column: span 3; } }
+            @container ov (min-width: 900px) { .ov-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; } .ov-kpis .ov-k, .ov-kpis .ov-k:nth-child(n+4) { grid-column: auto; } .ov-k .ov-v { font-size: clamp(20px, 2.5cqi, 26px); } .ov-head .diver-name { font-size: 30px; } }
+            @container ov (min-width: 1000px) { .ov-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } .ov-main, .ov-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; } .ov-main > .card, .ov-side > .card { margin: 0; } #sumDiver, #mapCard, #ovRecent, #sumReg, #sumRegHint, #ovYears { order: 0; } }
+            @container rl (min-width: 640px) { .ov-rl { grid-template-columns: 54px minmax(0, 1.6fr) 112px 90px 70px 56px 48px; grid-template-areas: none; gap: 10px; } .ov-rl .n, .ov-rl .site, .ov-rl .dt, .ov-rl .d, .ov-rl .t { grid-area: auto; } .ov-rl .dt { font-size: inherit; } .ov-rl .bar, .ov-rl .gas { display: block; } .ov-rl .d, .ov-rl .t { text-align: left; font-size: 13px; color: inherit; } }
             /* ---------- Trips ---------- */
             .ti-trips { --ti: url(/auth/icon-trips.png); }
             .menu-btn { display: none; position: absolute; left: 0; top: 0; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 12px; background: var(--bg-e9ecef); color: var(--tx-212529); align-items: center; justify-content: center; z-index: 2; }
@@ -583,7 +641,7 @@
                 #shell { display: grid; grid-template-columns: 268px minmax(0, 1fr); min-height: 100vh; }
                 #side { display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; box-sizing: border-box; overflow-y: auto; padding: 24px 16px 14px; background: var(--bg-fff); border-right: 1px solid var(--bd-dee2e6); }
                 #side header { display: contents; }
-                #side .brand { order: 0; text-align: left; margin: 0 0 22px 6px; } #side .brand .logo { width: 150px; height: auto; }
+                #side .brand { order: 0; text-align: left; margin: 0 0 22px 6px; } #side .brand .logo { width: 196px; height: auto; }
                 #side .nav { order: 1; flex-direction: column; gap: 4px; margin: 0 0 18px; overflow: visible; }
                 #side .nav > button { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 11px 14px; font-size: 15px; text-align: left; border-radius: 10px; }
                 #side .nav .ti { width: 24px; height: 24px; flex: none; }
@@ -597,12 +655,7 @@
                 #side #acctBtn .acct-label { display: inline; }
                 #side #acctBtn img, #side #acctBtn #acctIcon { width: 32px; height: 32px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--bg-dee2e6); } #side #acctBtn img[hidden] { display: none; }
                 #main { display: block; padding: 28px 44px 56px; min-width: 0; max-width: 1280px; }
-                #summaryView { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
-                #summaryView > .card, #sumCards > .card { margin: 0; }
-                #sumEmpty, #sumRegHint, #mapCard, #sumCards { grid-column: 1 / -1; }
-                #sumCards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; } #sumCards[style*="none"] { display: none; }
-                #sumRegHint { margin: 0; }
-                #sumMap { height: 440px; }
+                #sumMap { height: 400px; }
                 #certsView { max-width: 700px; } .wallet { --cw-h: 230px; --cw-peek: 116px; }
                 #logView, #importView { max-width: 980px; } #deviceView { max-width: 1120px; }
                 #deviceView .section.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; } #deviceView .section.active > .card { margin: 0; }
@@ -612,6 +665,11 @@
             }
             @media (max-width: 380px) { .stats { grid-template-columns: repeat(2, 1fr); } }
             #accountView input[type="password"], #accountView input[inputmode] { box-sizing: border-box; min-height: 44px; font-size: 16px; }
+            /* ---------- shared look with app.thmlab.org: rounder panels, pill buttons, Urbanist ---------- */
+            .card { border-radius: 20px; padding: 18px; } .card h3 { letter-spacing: .01em; }
+            .btn-main { border-radius: 999px; } .tabs { border-radius: 16px; } .tab { border-radius: 12px; } .nav > button { border-radius: 14px; } #side .nav > button { border-radius: 14px; }
+            details.year { border-radius: 20px; } .dive { border-radius: 16px; } details.mbox { border-radius: 16px; } .subcard { border-radius: 14px; } .ov-seg { border-radius: 999px; } .ov-seg button { border-radius: 999px; }
+            h1.brand { margin-bottom: 4px; }
         </style>
     </head>
     <body>
@@ -620,7 +678,7 @@
         <header>
             <button id="menuBtn" class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mainNav"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
             <div class="theme-slot" data-theme-switch></div>
-            <h1 class="brand"><img class="logo logo-light" src="/auth/logo-light.png" alt="Dive Manager" width="176" height="78"><img class="logo logo-dark" src="/auth/logo-dark.png" alt="Dive Manager" width="176" height="78" loading="lazy"></h1>
+            <h1 class="brand"><img class="logo logo-light" src="/auth/logo-light.png" alt="Dive Manager" width="176" height="43"><img class="logo logo-dark" src="/auth/logo-dark.png" alt="Dive Manager" width="176" height="43" loading="lazy"></h1>
             <div id="status" class="status">Disconnected</div>
             <button id="acctBtn" class="avatar" type="button" aria-label="Account" onclick="showView('account')"><img id="acctImg" alt="" hidden /><span id="acctIcon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" fill="currentColor"/></svg></span><span class="acct-label">Account</span></button>
         </header>
@@ -661,12 +719,41 @@
         <div id="summaryView" style="display:none">
             <div id="sumTrip" class="card tp-hero" role="button" tabindex="0" style="display:none"></div>
             <div id="sumEmpty" class="card muted">No dives yet. Open the <b>Dive log</b> tab and sync your dive computer.</div>
+            <div id="ovHead" class="ov-head" style="display:none">
+                <div class="ov-headtxt"><div class="ov-cap">Overview &middot; <span id="ovPeriodLabel">all time</span></div><div id="sumName" class="diver-name"></div><div id="ovSub" class="ov-sub"></div></div>
+                <div class="ov-acts"><div id="ovPeriod" class="ov-seg" role="group" aria-label="Period"><button type="button" data-p="all" aria-pressed="true" class="on">All time</button><button type="button" data-p="year" aria-pressed="false" id="ovYearBtn"></button></div>
+                    <button id="ovImport" class="btn-main ov-import" type="button" onclick="showView('import')">Import dives</button></div>
+            </div>
+            <section id="ovKpis" class="ov-kpis" aria-label="Key figures" style="display:none">
+                <div class="card ov-k"><div class="ov-cap">Total dives</div><div id="kpiDives" class="ov-v">&ndash;</div><div id="kpiDivesSub" class="ov-s"></div></div>
+                <div class="card ov-k"><div class="ov-cap">Dive time</div><div id="kpiTime" class="ov-v">&ndash;</div><div id="kpiTimeSub" class="ov-s"></div></div>
+                <div class="card ov-k"><div class="ov-cap">Max depth</div><div id="kpiDepth" class="ov-v">&ndash;</div><div id="kpiDepthSub" class="ov-s"></div></div>
+                <div class="card ov-k"><div class="ov-cap">Dive places</div><div id="kpiPlaces" class="ov-v">&ndash;</div><div id="kpiPlacesSub" class="ov-s"></div></div>
+                <div class="card ov-k"><div id="kpiYearLabel" class="ov-cap">Logged</div><div id="kpiYear" class="ov-v">&ndash;</div><div id="kpiYearSub" class="ov-s"></div><span id="kpiYearChip" class="ov-chip" style="display:none"></span></div>
+            </section>
+            <div id="ovDupNote" class="muted ov-dup" style="display:none"></div>
+            <div class="ov-cols">
+                <div class="ov-main">
+                <div id="mapCard" class="card" style="display:none">
+                <div class="sum-label">Where you have dived</div>
+                <div id="mapKinds" class="kindseg" role="tablist" aria-label="Show on the map"></div>
+                <div id="sumMap" class="mapbox" role="region" aria-label="Map of the places you have dived"></div>
+                <div id="mapLegend" class="maplegend" aria-hidden="true"><span><i class="dot kind-scuba-dot"></i>Scuba</span><span><i class="dot kind-freedive-dot"></i>Freedive</span><span><i class="dot kind-both-dot"></i>Both</span></div>
+                <div id="mapMsg" class="muted"></div>
+                <div id="mapUnplaced"></div>
+                <div id="mapEditRow" style="display:none;margin-top:4px"><button id="mapEdit" class="linkbtn" type="button">Edit places</button></div>
+                <details id="placeDetails" class="logwrap" style="margin-top:8px"><summary>All places</summary><label class="opt" style="min-height:40px"><input type="checkbox" id="sugOn" checked /> Suggest places from the map while I type a location</label><div id="placeList"></div></details>
+            </div>
+
+                    <section id="ovRecent" class="card" aria-label="Recent logs" style="display:none"><div class="ov-row"><h3>Recent logs</h3><a href="#" id="ovAll" class="ov-link">View all &rarr;</a></div><div id="ovRecentList"></div></section>
+                </div>
+                <div class="ov-side">
             <div id="sumDiver" class="card sum" style="display:none">
-                <div id="sumName" class="diver-name"></div>
                 <div class="diver-row"><span class="ico" aria-hidden="true"><svg class="flag" viewBox="0 0 36 24" width="34" height="23"><rect width="36" height="24" rx="2" fill="#d94b3c"/><polygon points="0,0 4.3,0 36,20.3 36,24 32.2,24 0,3.8" fill="#fff"/></svg></span>
                     <div><div class="lbl">Latest certification</div><div id="sumCert" class="diver-val"></div><div id="sumCertSub" class="muted"></div></div></div>
                 <div id="sumDanRow" class="diver-row dan-none"><span class="ico" aria-hidden="true"><img class="dan-logo" src="dan-logo.png" alt="" width="31" height="32"></span>
                     <div><div class="lbl">DAN member</div><div id="sumDan" class="diver-val"></div><div id="sumDanValid" class="dan-valid"></div></div></div>
+                            <div id="sumOthers" class="ov-others" style="display:none"><div class="lbl">Other cards</div><div id="sumOthersList" class="ov-pills"></div></div>
             </div>
             <div id="sumReg" class="card sum reg-ok" style="display:none" role="button" tabindex="0">
                 <div class="sum-label">Regulator service</div>
@@ -680,27 +767,7 @@
                 <div id="sumRegMsg" class="reg-msg"></div>
             </div>
             <div id="sumRegHint" class="muted" style="display:none;text-align:center;margin:0 0 12px"><a href="#" id="sumRegHintLink">Track your regulator's service</a></div>
-            <div id="mapCard" class="card" style="display:none">
-                <div class="sum-label">Where you have dived</div>
-                <div id="mapKinds" class="kindseg" role="tablist" aria-label="Show on the map"></div>
-                <div id="sumMap" class="mapbox" role="region" aria-label="Map of the places you have dived"></div>
-                <div id="mapLegend" class="maplegend" aria-hidden="true"><span><i class="dot kind-scuba-dot"></i>Scuba</span><span><i class="dot kind-freedive-dot"></i>Freedive</span><span><i class="dot kind-both-dot"></i>Both</span></div>
-                <div id="mapMsg" class="muted"></div>
-                <div id="mapUnplaced"></div>
-                <div id="mapEditRow" style="display:none;margin-top:4px"><button id="mapEdit" class="linkbtn" type="button">Edit places</button></div>
-                <details id="placeDetails" class="logwrap" style="margin-top:8px"><summary>All places</summary><label class="opt" style="min-height:40px"><input type="checkbox" id="sugOn" checked /> Suggest places from the map while I type a location</label><div id="placeList"></div></details>
-            </div>
-            <div id="sumCards" style="display:none">
-                <div class="card sum" onclick="showView('log')" role="button" tabindex="0">
-                    <div class="sum-label">Last dive <span id="sumLastKind" class="kindchip"></span></div>
-                    <div id="sumLastDate" class="sum-big">&ndash;</div>
-                    <div id="sumLastSub" class="muted"></div>
-                </div>
-                <div class="card sum">
-                    <div class="sum-label">Total dive time</div>
-                    <div id="sumHours" class="sum-big">&ndash;</div>
-                    <div id="sumCount" class="muted"></div>
-                    <div id="sumKinds" class="kinds"></div>
+                    <section id="ovYears" class="card" aria-label="Dives per year" style="display:none"><div class="ov-row"><h3>Dives per year</h3><span id="ovYearsNote" class="ov-s"></span></div><div id="ovYearsBars" class="ov-bars"></div><div id="ovYearsLbl" class="ov-barlbl"></div></section>
                 </div>
             </div>
         </div>
@@ -1045,6 +1112,8 @@
             <div id="diveList"></div>
         </div>
 
+        <div id="diveView" style="display:none"></div>
+
         <div id="importView" style="display:none">
             <div id="impIntro" class="card muted" style="margin-bottom:12px">Bring dives into Dive Manager. Pick the dive computer and download or import its dives; they appear in the <a href="#" id="impToLog">Dive log</a>, one list for all your computers with duplicates left out.</div>
             <div id="srcEmpty" class="card" style="display:none">
@@ -1349,12 +1418,12 @@
             </details>
 
             <details class="card acc" data-sec="api">
-                <summary>API access <span id="apiBadge" class="regbadge" style="display:none"></span></summary>
+                <summary>API &amp; MCP <span id="apiBadge" class="regbadge" style="display:none"></span></summary>
                 <div class="acc-body">
-                    <p class="muted" style="margin:0 0 10px">Let another tool (a dashboard, a script, a spreadsheet) <b>read</b> your dive log. A key can only read dives: it cannot change or delete anything and it cannot open this app.</p>
+                    <p class="muted" style="margin:0 0 10px">Let another tool (a dashboard, a script, a spreadsheet) or an <b>AI assistant</b> (through an MCP server) <b>read</b> your data. A key can only read: it cannot change or delete anything and it cannot open this app. Choose what a key may read when you make it: the <b>dive log only</b>, or <b>everything</b> in the app.</p>
 
                     <div class="subcard" id="apiDocs" style="margin-top:0">
-                        <h4>How to use it</h4>
+                        <h4>REST API (for scripts and spreadsheets)</h4>
                         <div class="muted" style="margin-bottom:4px">Base address</div>
                         <div class="apiline"><code id="apiBase"></code><button id="apiCopyBase" class="btn-set" type="button">Copy</button></div>
                         <div class="muted" style="margin:10px 0 4px">Send your key in a header (never in the web address)</div>
@@ -1405,6 +1474,11 @@
                         <input id="apiDesc" class="fld" maxlength="60" placeholder="e.g. Home dashboard" autocomplete="off" />
                         <label class="label" for="apiDays">Works for</label>
                         <select id="apiDays" class="fld"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>30 days</option><option value="0">Unlimited</option></select>
+                        <div class="label" style="margin-top:10px" id="apiScopeLabel">What can it read?</div>
+                        <div role="radiogroup" aria-labelledby="apiScopeLabel" id="apiScope">
+                            <label class="scopeopt on" for="apiScopeDives"><input type="radio" name="apiScope" id="apiScopeDives" value="dives" checked /><span><b>Dive log only</b><span class="muted">Dives and their depth profiles.</span></span></label>
+                            <label class="scopeopt" for="apiScopeAll"><input type="radio" name="apiScope" id="apiScopeAll" value="all" /><span><b>Everything in the app</b><span class="muted">Dives, places, your profile and DAN details, the list of certificates (never the scans), regulator service and trips with packing lists.</span></span></label>
+                        </div>
                         <div id="apiUnlimitedWarn" class="muted" style="display:none;color:var(--tx-d9480f)">An unlimited key works until you revoke it. A key with a time limit is safer: rotate it when it runs out.</div>
                         <button id="apiGen" class="btn-set" type="button" style="margin-top:8px">Generate key</button>
                     </div>
@@ -1413,6 +1487,28 @@
                     <div id="apiList"></div>
                     <div id="apiMsg" class="msg" role="status"></div>
                     <p class="muted" style="margin:8px 0 0">Tap a key for details. <b>&#8635; Rotate</b>: new secret and a fresh time limit, the old secret stops working at once. <b>&#8856; Revoke</b>: off for good. <b>Delete</b> removes it from the list. Each asks &ldquo;Sure?&rdquo; first.</p>
+
+                    <div class="subcard" id="mcpCard">
+                        <h4>MCP server</h4>
+                        <p class="muted" style="margin:0 0 8px">Connect any MCP client to your data, so you can ask questions about your dives, trips and packing. Use a key that can read <b>everything</b>.</p>
+                        <div class="muted" style="margin-bottom:4px">Server address</div>
+                        <div class="apiline"><code id="mcpUrl"></code><button id="mcpCopyUrl" class="btn-set" type="button">Copy</button></div>
+                        <div class="muted" style="margin:10px 0 4px">Sign in with a header</div>
+                        <div class="apiline"><code id="mcpHeader"></code><button id="mcpCopyHeader" class="btn-set" type="button">Copy</button></div>
+                        <div id="mcpTabs" class="kindseg" role="tablist" aria-label="How to connect" style="margin-top:12px"><button type="button" role="tab" data-tab="json" class="active" aria-selected="true">Config file</button><button type="button" role="tab" data-tab="cmd" aria-selected="false">Command</button><button type="button" role="tab" data-tab="form" aria-selected="false">Address + key</button></div>
+                        <div id="mcpPaneJson" class="mcppane"><div class="apiline"><pre id="mcpJson"></pre><button id="mcpCopyJson" class="btn-set" type="button">Copy</button></div></div>
+                        <div id="mcpPaneCmd" class="mcppane" style="display:none"><div class="muted" style="margin-bottom:4px">For clients that start a local program (needs Node.js)</div><div class="apiline"><pre id="mcpCmd"></pre><button id="mcpCopyCmd" class="btn-set" type="button">Copy</button></div></div>
+                        <div id="mcpPaneForm" class="mcppane" style="display:none"><div class="muted" style="margin-bottom:4px">For apps with a form for a custom connector. Some apps have a single &ldquo;API key&rdquo; box: paste just the key.</div>
+                            <div class="muted" style="margin:6px 0 4px">Address</div><div class="apiline"><code id="mcpFormUrl"></code><button class="btn-set mcpcopy" type="button" data-from="mcpFormUrl">Copy</button></div>
+                            <div class="muted" style="margin:6px 0 4px">Header name</div><div class="apiline"><code id="mcpFormName">Authorization</code><button class="btn-set mcpcopy" type="button" data-from="mcpFormName">Copy</button></div>
+                            <div class="muted" style="margin:6px 0 4px">Header value</div><div class="apiline"><code id="mcpFormValue"></code><button class="btn-set mcpcopy" type="button" data-from="mcpFormValue">Copy</button></div></div>
+                        <div id="mcpKeyNote" class="muted" style="margin-top:8px"></div>
+                        <button id="mcpMakeKey" class="btn-set" type="button" style="margin-top:8px">Make a key that can read everything</button>
+                        <div class="subcard" style="margin-top:12px"><h4>What it can read</h4>
+                            <div class="mcpcan"><div><b>Overview</b>totals, last dive</div><div><b>Dives</b>with depth profiles</div><div><b>Places</b>pins and dive counts</div><div><b>Profile</b>name, DAN, latest certification</div><div><b>Certificates</b>names and dates</div><div><b>Regulator</b>service status</div><div><b>Trips</b>dates, packing, weights</div><div><b>Statistics</b>by year, place, computer</div></div>
+                            <div class="mcpask">Try asking: &ldquo;Which trip had my deepest dive, and how many dives was that?&rdquo;</div>
+                            <div class="muted" style="margin-top:8px;font-size:12px">Read only: nothing can be added, changed or deleted. Certificate scans and your password are never sent. Revoke the key and access stops at once.</div></div>
+                    </div>
                 </div>
             </details>
 
@@ -1458,6 +1554,7 @@
         <script src="dive-protocol.js"></script>
         <script src="dive-utils.js"></script>
         <script src="dive-import.js"></script>
+        <script src="uddf-export.js"></script>
         <script src="garmin-fit.js"></script>
         <script src="bt-log.js"></script>
         <script src="shearwater.js"></script>
@@ -1525,9 +1622,9 @@
             let currentView = "summary";
             function showView(v) {
                 currentView = v;
-                for (const [name, nav] of [["summary", "navSummary"], ["device", "navDevice"], ["log", "navLog"], ["import", "navImport"], ["certs", "navCerts"], ["trips", "navTrips"], ["account", null]]) {
+                for (const [name, nav] of [["summary", "navSummary"], ["device", "navDevice"], ["log", "navLog"], ["import", "navImport"], ["certs", "navCerts"], ["trips", "navTrips"], ["dive", null], ["account", null]]) {
                     document.getElementById(name + "View").style.display = v === name ? "" : "none";
-                    if (nav) document.getElementById(nav).classList.toggle("active", v === name);
+                    if (nav) document.getElementById(nav).classList.toggle("active", (v === "dive" ? "log" : v) === name);       // the dive page belongs to the Dive log tab
                 }
                 document.getElementById("acctBtn").classList.toggle("active", v === "account");     // the account lives behind the avatar
                 if (v === "account") { Account.load(); AccountArea.show(); }
@@ -1535,7 +1632,7 @@
                 if (v === "trips") Trips.show();
                 closeMenu();
                 if (v === "import") Dives.render();
-                try { localStorage.setItem("view", v); } catch (e) {}
+                try { localStorage.setItem("view", v === "dive" ? "log" : v); } catch (e) {}
                 if (v === "log") { Dives.render().then(() => Dives.revealPrompt()); }
                 if (v === "summary") Dives.render().then(() => PlacesUI.shown());
             }

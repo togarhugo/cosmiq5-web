@@ -6,7 +6,7 @@ const ApiKeys = (() => {
   const $ = (id) => document.getElementById(id);
   const say = (t, kind) => { if (window.toast) window.toast(t, kind || "ok"); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  let keys = [], max = 10, armed = null, loaded = false;
+  let keys = [], max = 10, armed = null, loaded = false, lastKey = null, mcpTab = "json";        // lastKey: a key just made, kept in memory only so the connection snippets can use it
 
   async function api(method, path, body) {
     const r = await fetch(path, { method, credentials: "same-origin", redirect: "error", headers: { "content-type": "application/json" }, body: method === "GET" || method === "DELETE" ? undefined : JSON.stringify(body || {}) });
@@ -36,6 +36,20 @@ const ApiKeys = (() => {
       location: "Tulamben", position: { lat: -8.29, lon: 115.59 }, uploadedAt: "2025-04-01T10:00:00Z" }], count: 1, nextCursor: "MjAyNS0wMy0xNFQwOTozMDowMHxlOTA5MDMwOTFlMDA" }, null, 2);
   }
 
+  // ---------- MCP server: the connection snippets, with the key you just made (or a placeholder) ----------
+  function renderMcp() {
+    if (!$("mcpCard")) return;
+    const url = location.origin + "/mcp", key = lastKey || "dm_YOUR_KEY", header = "Authorization: Bearer " + key;
+    $("mcpUrl").textContent = url; $("mcpHeader").textContent = header; $("mcpFormUrl").textContent = url; $("mcpFormValue").textContent = "Bearer " + key;
+    $("mcpJson").textContent = JSON.stringify({ mcpServers: { "dive-manager": { url, headers: { Authorization: "Bearer " + key } } } }, null, 2);
+    $("mcpCmd").textContent = `npx -y mcp-remote \\\n  ${url} \\\n  --header "${header}"`;
+    $("mcpKeyNote").textContent = lastKey ? "Your new key is filled in above. Copy what you need now: it is gone when you leave this page, and a key cannot be shown again."
+      : "Replace dm_YOUR_KEY with a key you saved: a key is shown only once, right after it is made. Make a new one below if you did not save it.";
+    for (const b of document.querySelectorAll("#mcpTabs button")) { const on = b.dataset.tab === mcpTab; b.classList.toggle("active", on); b.setAttribute("aria-selected", String(on)); }
+    $("mcpPaneJson").style.display = mcpTab === "json" ? "" : "none"; $("mcpPaneCmd").style.display = mcpTab === "cmd" ? "" : "none"; $("mcpPaneForm").style.display = mcpTab === "form" ? "" : "none";
+  }
+  const scopeUi = () => { for (const l of document.querySelectorAll(".scopeopt")) l.classList.toggle("on", l.querySelector("input").checked); };
+
   // ---------- the list ----------
   /** Short text for the one-line row, and the full sentence for the details. */
   function status(k) {
@@ -57,9 +71,9 @@ const ApiKeys = (() => {
     const open = new Set([...document.querySelectorAll("#apiList .keyrow.open")].map((r) => r.dataset.id));                      // keep the details you had open
     $("apiList").innerHTML = keys.length ? keys.map((k) => { const st = status(k);
       return `<div class="keyrow ${st.cls}${open.has(k.id) ? " open" : ""}" data-id="${esc(k.id)}"><div class="kline">
-        <button class="kmain" type="button" aria-expanded="${open.has(k.id)}" title="Show details"><i class="kdot ${st.cls}" aria-hidden="true"></i><span class="kname">${esc(k.description)}</span><span class="kchip ${st.cls}">${esc(st.short)}</span></button>
+        <button class="kmain" type="button" aria-expanded="${open.has(k.id)}" title="Show details"><i class="kdot ${st.cls}" aria-hidden="true"></i><span class="kname">${esc(k.description)}</span><span class="kscope${k.scope === "all" ? " all" : ""}">${k.scope === "all" ? "Everything" : "Dive log"}</span><span class="kchip ${st.cls}">${esc(st.short)}</span></button>
         ${k.status !== "revoked" ? act("k-rotate", "rotate", "Rotate", k.description) : ""}${k.status === "active" ? act("k-revoke", "revoke", "Revoke", k.description) : ""}${k.status !== "active" ? act("k-delete", "del", "Delete", k.description) : ""}</div>
-        <div class="kdetail muted"><span class="kprefix">${esc(k.prefix)}\u2026</span> \u00b7 ${esc(st.full)}<br>Made ${esc(day(k.createdAt))} \u00b7 ${k.lastUsedAt ? "last used " + esc(ago(k.lastUsedAt)) : "never used"}</div></div>`; }).join("")
+        <div class="kdetail muted"><span class="kprefix">${esc(k.prefix)}\u2026</span> \u00b7 ${esc(st.full)}<br>Can read: ${k.scope === "all" ? "everything in the app" : "the dive log only"}<br>Made ${esc(day(k.createdAt))} \u00b7 ${k.lastUsedAt ? "last used " + esc(ago(k.lastUsedAt)) : "never used"}</div></div>`; }).join("")
       : '<p class="muted" style="margin:0">No keys yet.</p>';
   }
   async function load() {
@@ -69,10 +83,11 @@ const ApiKeys = (() => {
 
   // ---------- the key, shown once ----------
   function showKey(key, title) {
+    lastKey = key; renderMcp();
     const box = $("apiNew"); $("apiNewTitle").textContent = title; $("apiKeyText").textContent = key; box.style.display = ""; $("apiCopy").textContent = "Copy key";
     box.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
-  function hideKey() { $("apiNew").style.display = "none"; $("apiKeyText").textContent = ""; }
+  function hideKey() { $("apiNew").style.display = "none"; $("apiKeyText").textContent = ""; lastKey = null; renderMcp(); }
   async function copy(text, btn, label) {
     try { await navigator.clipboard.writeText(text); }
     catch (e) { const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e2) {} ta.remove(); if (!ok) return say("Could not copy: select the text and copy it.", "warn"); }
@@ -81,10 +96,10 @@ const ApiKeys = (() => {
 
   // ---------- actions ----------
   async function generate() {
-    const description = $("apiDesc").value.trim(), days = Number($("apiDays").value);
+    const description = $("apiDesc").value.trim(), days = Number($("apiDays").value), scope = document.querySelector('input[name="apiScope"]:checked').value;
     if (!description) { note("Describe what the key is for, for example “Home dashboard”.", true); $("apiDesc").focus(); return; }
     const btn = $("apiGen"); btn.disabled = true; note("");
-    try { const r = await api("POST", "/api/keys", { description, days }); $("apiDesc").value = ""; showKey(r.key, "Your new key: " + r.item.description); say("Key generated"); await load(); }
+    try { const r = await api("POST", "/api/keys", { description, days, scope }); $("apiDesc").value = ""; showKey(r.key, "Your new key: " + r.item.description); say("Key generated"); await load(); }
     catch (e) { note(e.message, true); } finally { btn.disabled = false; }
   }
   async function rotate(id) {
@@ -96,8 +111,13 @@ const ApiKeys = (() => {
 
   function init() {
     if (!$("apiGen")) return;
-    docs(); render();
+    docs(); render(); renderMcp();
     const sec = document.querySelector('details.acc[data-sec="api"]'); sec.addEventListener("toggle", () => { if (sec.open) load(); });
+    for (const r of document.querySelectorAll('input[name="apiScope"]')) r.addEventListener("change", scopeUi);
+    $("mcpTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) { mcpTab = b.dataset.tab; renderMcp(); } });
+    for (const [id, from] of [["mcpCopyUrl", "mcpUrl"], ["mcpCopyHeader", "mcpHeader"], ["mcpCopyJson", "mcpJson"], ["mcpCopyCmd", "mcpCmd"]]) $(id).addEventListener("click", (e) => copy($(from).textContent, e.currentTarget, "Copy"));
+    for (const b of document.querySelectorAll(".mcpcopy")) b.addEventListener("click", (e) => copy($(b.dataset.from).textContent, e.currentTarget, "Copy"));
+    $("mcpMakeKey").addEventListener("click", () => { $("apiScopeAll").checked = true; scopeUi(); if (!$("apiDesc").value.trim()) $("apiDesc").value = "MCP"; $("apiForm").scrollIntoView({ block: "center", behavior: "smooth" }); $("apiDesc").focus(); });
     $("apiGen").addEventListener("click", generate); $("apiDesc").addEventListener("keydown", (e) => { if (e.key === "Enter") generate(); });
     $("apiDays").addEventListener("change", () => { $("apiUnlimitedWarn").style.display = $("apiDays").value === "0" ? "" : "none"; });
     $("apiCopy").addEventListener("click", (e) => copy($("apiKeyText").textContent, e.currentTarget, "Copy key")); $("apiHide").addEventListener("click", () => { hideKey(); say("Key hidden. It cannot be shown again."); });

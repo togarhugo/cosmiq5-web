@@ -7,10 +7,11 @@ import CosmiqDive from "../public/dive-protocol.js";        // the same decoder 
 import { allowedEmails } from "./auth.js";
 import { VERSION } from "./version.js";
 import { DEVICE_IDS } from "./devices.js";
+import * as AppData from "./appdata.js";
 
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });
 const KEY_RE = /^dm_[A-Za-z0-9_-]{43}$/, ID_RE = /^[0-9a-f]{16}$/, DIVE_RE = /^[0-9a-f]{12}$/;
-export const MAX_ACTIVE_KEYS = 10, LIFETIMES = [7, 14, 30, 0];           // days; 0 = unlimited
+export const MAX_ACTIVE_KEYS = 10, LIFETIMES = [7, 14, 30, 0], SCOPES = ["dives", "all"];           // days; 0 = unlimited
 const MAX_PAGE = 500, MAX_PAGE_WITH_DATA = 10, DEFAULT_PAGE = 100;
 
 const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
@@ -24,14 +25,14 @@ const clean = (v, max) => { if (typeof v !== "string") return false; const t = v
 // key management (signed-in user)
 // ---------------------------------------------------------------------------------------------------------------------------
 const publicKey = (r) => ({ id: r.id, description: r.description, prefix: r.prefix, lifetimeDays: r.ttl_days ?? null, createdAt: iso(r.created_at), expiresAt: iso(r.expires_at), lastUsedAt: iso(r.last_used_at), revokedAt: iso(r.revoked_at),
-  status: r.revoked_at ? "revoked" : r.expired ? "expired" : "active", rotatedFrom: r.rotated_from || null });
-const COLS = "id, description, prefix, ttl_days, created_at, expires_at, last_used_at, revoked_at, rotated_from, (expires_at IS NOT NULL AND expires_at <= datetime('now')) AS expired";
+  status: r.revoked_at ? "revoked" : r.expired ? "expired" : "active", rotatedFrom: r.rotated_from || null, scope: r.scope === "all" ? "all" : "dives" });
+const COLS = "id, description, prefix, ttl_days, created_at, expires_at, last_used_at, revoked_at, rotated_from, scope, (expires_at IS NOT NULL AND expires_at <= datetime('now')) AS expired";
 
-async function insertKey(env, email, description, days, rotatedFrom) {
+async function insertKey(env, email, description, days, rotatedFrom, scope) {
   const key = newKey(), id = hex(crypto.getRandomValues(new Uint8Array(8)));
   const expires = days ? `datetime('now', '+${days} days')` : "NULL";                  // days comes from the allow-list above, never from the request text
-  const stmt = env.DB.prepare(`INSERT INTO api_keys (id, user_email, description, prefix, key_hash, ttl_days, expires_at, rotated_from) VALUES (?,?,?,?,?,?,${expires},?)`)
-    .bind(id, email, description, key.slice(0, 10), await sha256(key), days || null, rotatedFrom || null);
+  const stmt = env.DB.prepare(`INSERT INTO api_keys (id, user_email, description, prefix, key_hash, ttl_days, expires_at, rotated_from, scope) VALUES (?,?,?,?,?,?,${expires},?,?)`)
+    .bind(id, email, description, key.slice(0, 10), await sha256(key), days || null, rotatedFrom || null, scope === "all" ? "all" : "dives");
   return { key, id, stmt };
 }
 
@@ -46,9 +47,10 @@ export async function handleKeys(request, url, env, email) {
     const description = b && clean(b.description, 60);
     if (!description) return json({ error: "Describe what the key is for (up to 60 characters)." }, 400);
     if (!b || !LIFETIMES.includes(b.days)) return json({ error: "Choose how long the key works: 7, 14 or 30 days, or unlimited." }, 400);
+    const scope = b.scope === undefined ? "dives" : b.scope; if (!SCOPES.includes(scope)) return json({ error: "Choose what the key can read: the dive log only, or everything." }, 400);
     const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM api_keys WHERE user_email = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > datetime('now'))").bind(email).first();
     if (n.n >= MAX_ACTIVE_KEYS) return json({ error: `You can have ${MAX_ACTIVE_KEYS} active keys. Revoke one first.` }, 409);
-    const k = await insertKey(env, email, description, b.days); await k.stmt.run();
+    const k = await insertKey(env, email, description, b.days, null, scope); await k.stmt.run();
     const row = await env.DB.prepare(`SELECT ${COLS} FROM api_keys WHERE id = ?`).bind(k.id).first();
     return json({ key: k.key, item: publicKey(row) });                                 // the only time the key is ever returned
   }
@@ -59,7 +61,7 @@ export async function handleKeys(request, url, env, email) {
   if (!row) return json({ error: "That key does not exist." }, 404);
   if (action === "rotate" && m === "POST") {
     if (row.revoked_at) return json({ error: "A revoked key cannot be rotated. Make a new key." }, 409);
-    const k = await insertKey(env, email, row.description, row.ttl_days || 0, row.id);
+    const k = await insertKey(env, email, row.description, row.ttl_days || 0, row.id, row.scope);
     await env.DB.batch([env.DB.prepare("UPDATE api_keys SET revoked_at = datetime('now') WHERE user_email = ? AND id = ?").bind(email, id), k.stmt]);      // the old key stops working at once
     const fresh = await env.DB.prepare(`SELECT ${COLS} FROM api_keys WHERE id = ?`).bind(k.id).first();
     return json({ key: k.key, item: publicKey(fresh) });
@@ -84,7 +86,7 @@ async function authenticate(request, env) {
   const h = request.headers.get("authorization") || "", m = /^Bearer\s+(\S+)\s*$/i.exec(h), key = m ? m[1] : (request.headers.get("x-api-key") || "").trim();
   if (!key) return { err: fail(401, "missing_key", "Send your key as the header  Authorization: Bearer <key>.") };
   if (!KEY_RE.test(key)) return { err: fail(401, "invalid_key", "That is not a valid key.") };
-  const row = await env.DB.prepare("SELECT id, user_email, description, expires_at, revoked_at, (expires_at IS NOT NULL AND expires_at <= datetime('now')) AS expired FROM api_keys WHERE key_hash = ?").bind(await sha256(key)).first();
+  const row = await env.DB.prepare("SELECT id, user_email, description, scope, expires_at, revoked_at, (expires_at IS NOT NULL AND expires_at <= datetime('now')) AS expired FROM api_keys WHERE key_hash = ?").bind(await sha256(key)).first();
   if (!row || !allowedEmails(env).includes(row.user_email)) return { err: fail(401, "invalid_key", "That key is not valid.") };
   if (row.revoked_at) return { err: fail(401, "key_revoked", "That key was revoked. Make a new one in the app: Account, API access.") };
   if (row.expired) return { err: fail(401, "key_expired", "That key has expired. Rotate it or make a new one in the app: Account, API access.") };
@@ -94,7 +96,7 @@ async function authenticate(request, env) {
 
 const toBytes = (h) => Uint8Array.from(h.match(/../g) || [], (x) => parseInt(x, 16));
 const kindOf = (mode) => (mode === "freedive" ? "freedive" : "scuba");
-const SELECT = "fingerprint, shared_from, device, started_at, mode, duration_sec, max_depth_m, o2_percent, location, created_at, header_hex, json_extract(extra, '$.n') AS x_number, json_extract(extra, '$.t') AS x_temp";
+const SELECT = "fingerprint, shared_from, device, started_at, mode, duration_sec, max_depth_m, o2_percent, location, created_at, header_hex, json_extract(extra, '$.n') AS x_number, json_extract(extra, '$.t') AS x_temp, note, buddy";
 
 /** One dive as the API shows it. `data` (samples / raw) is only added when asked for, because it is the expensive part. */
 function shape(r, places, data) {
@@ -103,7 +105,7 @@ function shape(r, places, data) {
   if (cosmiq && r.header_hex && r.header_hex.length === 72) { h = toBytes(r.header_hex); const d = CosmiqDive.parseDive(h, new Uint8Array(0)); number = d.number; minTemp = d.minTempC; }
   const pos = r.location ? places.get(r.location.trim().toLowerCase()) : null;
   const o = { id: r.fingerprint, device: r.device || "cosmiq", kind: kindOf(r.mode), mode: r.mode, startedAt: r.started_at, durationSec: r.duration_sec, maxDepthM: r.max_depth_m, minTempC: minTemp, o2Percent: r.o2_percent ?? null,
-    diveNumber: number, location: r.location || null, position: pos || null, uploadedAt: iso(r.created_at), ...(r.shared_from ? { sharedFrom: r.shared_from } : {}) };     // sharedFrom: a dive copied from another person's log
+    diveNumber: number, location: r.location || null, note: r.note || null, buddy: r.buddy || null, position: pos || null, uploadedAt: iso(r.created_at), ...(r.shared_from ? { sharedFrom: r.shared_from } : {}) };     // sharedFrom: a dive copied from another person's log
   if (data) {
     if (cosmiq) {
       let samples = null, status = "unavailable";
@@ -133,9 +135,18 @@ export async function handleApiV1(request, url, env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (request.method !== "GET") return api({ error: "method_not_allowed", message: "This API is read-only: use GET." }, 405);
   const a = await authenticate(request, env); if (a.err) return a.err;
-  const email = a.email, path = url.pathname.replace(/\/+$/, ""), q = url.searchParams;
+  const email = a.email, path = url.pathname.replace(/\/+$/, ""), q = url.searchParams, all = a.key.scope === "all";
+  const forbidden = () => fail(403, "forbidden", "This key can read the dive log only. Make a key that can read everything in the app: Account, API & MCP.");
 
-  if (path === "/api/v1/ping") return api({ ok: true, apiVersion: "1", appVersion: VERSION, key: { description: a.key.description, expiresAt: iso(a.key.expires_at) } });
+  if (path === "/api/v1/ping") return api({ ok: true, apiVersion: "1", appVersion: VERSION, key: { description: a.key.description, expiresAt: iso(a.key.expires_at), canRead: all ? "everything" : "the dive log only" } });
+
+  // more of the app's data: statistics and the overview for every key; the rest only for keys that can read everything
+  if (path === "/api/v1/stats") return api(await AppData.statistics(env, email));
+  if (path === "/api/v1/overview") return api(await AppData.overview(env, email, all));
+  const EXTRA = { "/api/v1/profile": AppData.profile, "/api/v1/certificates": AppData.certificates, "/api/v1/regulator": AppData.regulator, "/api/v1/places": AppData.places, "/api/v1/trips": AppData.trips };
+  if (EXTRA[path]) return all ? api(await EXTRA[path](env, email)) : forbidden();
+  const tripId = path.match(/^\/api\/v1\/trips\/([a-z0-9]{4,24})$/);
+  if (tripId) { if (!all) return forbidden(); const t = await AppData.trip(env, email, tripId[1]); return t ? api(t) : fail(404, "not_found", "No such trip."); }
 
   if (path === "/api/v1/summary") {
     const { results } = await env.DB.prepare("SELECT device, CASE WHEN mode = 'freedive' THEN 'freedive' ELSE 'scuba' END AS kind, COUNT(*) AS n, COALESCE(SUM(duration_sec), 0) AS sec, MAX(started_at) AS last FROM dives WHERE user_email = ? GROUP BY device, kind").bind(email).all();
