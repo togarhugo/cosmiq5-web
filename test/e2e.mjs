@@ -1223,7 +1223,7 @@ if (process.env.REAL_DB) {
   } catch (e) { failed++; console.log("FAIL api access\n ", e.message.split("\n").slice(0, 8).join(" | "), "\n  ", (e.stack || "").split("\n").find((l) => l.includes("e2e.mjs"))); await page.screenshot({ path: "/tmp/fail-api.png", fullPage: true }); }
   await ctx.close();
 }
-// ---- scenario: laptop layout (sidebar on the left from 1024px up) and the unchanged phone layout below it ----
+// ---- scenario: laptop layout (top bar with a pill tab strip from 1024px up) and the unchanged phone layout below it ----
 {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 }, serviceWorkers: "block" }); const page = await ctx.newPage(); const errs = []; page.on("pageerror", (e) => errs.push(e.message));
   await page.route("**/api/me", (r) => r.fulfill({ json: { email: "you@example.com", version: "0.0.0" } })); await page.route("**/api/regulator", (r) => r.fulfill({ json: { regulator: null } }));
@@ -1233,13 +1233,14 @@ if (process.env.REAL_DB) {
     await page.goto(base); await page.waitForTimeout(500);
     const box = (sel) => page.locator(sel).first().boundingBox();
     const side = await box("#side"), nav = await page.locator(".nav > button").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width)]; }));
-    assert.ok(side.x === 0 && side.width > 220 && side.width < 320 && side.height >= 799, "a full-height sidebar on the left");
-    assert.ok(nav.every((n) => n[0] < side.width && n[2] > 150) && nav[1][1] > nav[0][1] + 30 && nav[2][1] > nav[1][1] + 30, "the tabs stack vertically inside the sidebar: " + JSON.stringify(nav));
-    const main = await box("#main"); assert.ok(main.x >= side.width - 1 && main.width > 900, "the content sits to the right and is wide");
-    assert.ok((await box("#connectBtn")).x < side.width && (await box("#acctBtn")).x < side.width && (await box(".theme-slot")).x < side.width, "connect, account and the theme switch live in the sidebar");
-    assert.match(await page.locator("#acctBtn").innerText(), /Account/, "the account button is labelled on the laptop layout");
+    assert.ok(side.y < 60 && side.width > 1000 && side.height < 260, "a top bar across the page: " + JSON.stringify(side));
+    assert.ok(nav.every((n) => Math.abs(n[1] - nav[0][1]) <= 2) && nav.every((n, i) => i === 0 || n[0] > nav[i - 1][0]), "the tabs sit in one row (a pill strip): " + JSON.stringify(nav));
+    const brand = await box("#side .brand"), navBox = await box("#mainNav"); assert.ok(navBox.y > brand.y + brand.height, "the tab strip is below the logo row");
+    const main = await box("#main"); assert.ok(main.y >= navBox.y + navBox.height - 1 && main.width > 900, "the content sits under the tabs and is wide");
+    assert.ok((await box("#acctBtn")).y < 100 && (await box("#acctBtn")).x > 1000 && (await box("#side header .theme-slot")).y < 100 && (await box("#connectBtn")).x > 700, "account and the theme switch at the top right, connect on the tab row");
+    assert.match(await page.locator("#todayLbl").innerText(), /^\w+ \d{1,2} \w+$/, "today's date next to the logo"); assert.ok(!(await page.locator("#acctBtn .acct-label").isVisible()), "the account is a round avatar");
     await page.click("#navLog"); assert.ok(await page.locator("#logView").isVisible()); await page.click("#navDevice"); assert.ok(await page.locator("#deviceView").isVisible());
-    await page.click("#acctBtn"); assert.ok(await page.locator("#accountView").isVisible()); assert.ok((await box("details.acc[data-sec=profile]")).x > side.width, "account sections are in the content area");
+    await page.click("#acctBtn"); assert.ok(await page.locator("#accountView").isVisible()); assert.ok((await box("details.acc[data-sec=profile]")).y > navBox.y + navBox.height, "account sections are in the content area");
     const two = await page.locator("details.acc").evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().x))).size); assert.equal(two, 2, "account sections use two columns");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no horizontal scroll on a laptop");
     assert.ok(!(await page.locator("#menuBtn").isVisible()), "no 3-line button next to the sidebar");

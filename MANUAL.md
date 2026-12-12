@@ -49,8 +49,8 @@ In Chrome use *Add to Home screen* / *Install app*. In Bluefy use its bookmark/h
 
 ## 2. Finding your way around
 
-* **Your profile icon** opens **Account** (picture, password, DAN, regulator, API keys, help). On a phone it is at the top right; on a laptop it is **Account** at the bottom of the left sidebar.
-* **Six tabs**: **Overview**, **Dive log** (with your dive count), **Import**, **Certificates**, **Trips** and **Device** (settings; only if you use a Cosmiq+). On a phone they are in a **menu**: tap the **3-line button** at the top left, pick a tab, and the menu closes (tap outside it or press Esc to close it without choosing). The light / dark switch is at the bottom of that menu. On a laptop (window 1024 px or wider) they are a **sidebar on the left** with Connect & Sync, the connection status, the light/dark switch and Account; the content is wider (two columns on Overview, Device and Account).
+* **Your profile icon** opens **Account** (picture, password, DAN, regulator, API keys, help). On a phone it is at the top right; on a laptop it is the round avatar at the top right of the top bar.
+* **Six tabs**: **Overview**, **Dive log** (with your dive count), **Import**, **Certificates**, **Trips** and **Device** (settings; only if you use a Cosmiq+). On a phone they are in a **menu**: tap the **3-line button** at the top left, pick a tab, and the menu closes (tap outside it or press Esc to close it without choosing). The light / dark switch is at the bottom of that menu. On a laptop (window 1024 px or wider) there is a **top bar** with the logo, today's date, the connection status, the light/dark switch and your Account avatar, and the tabs sit under it as one rounded strip with **Connect & Sync** at its right end; the content is wider (two columns on Overview, Device and Account). The look follows app.thmlab.org: glass panels, a blue-violet accent, and a tinted icon on each Overview figure.
 * The big blue **Connect & Sync** button is always at the top.
 * While syncing, a **progress banner with Cancel** appears on every tab.
 * A small green/amber/red **message at the bottom** confirms what just happened.
